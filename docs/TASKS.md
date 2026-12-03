@@ -9,10 +9,41 @@ Presentation **7 Dec 2026**. Final submission **18 Dec 2026**. Update this file 
 | M1 | Docs, Flask foundation, secure baseline, Tabler + AURA design system, public pages, auth interfaces, dev preview, CSP spike, smoke tests | ✅ Approved, committed `083581b` (3 Dec) |
 | M2 | Database foundation, registration, email confirmation (outbox/SMTP), login/logout, server-side sessions, password reset/change, profile, atomic tokens, auth-state integrity, shared audit chain + checkpoints + verification, `init-db`/`verify`/`checkpoint-digest` CLI | ✅ Approved and committed `e27915d` |
 | M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ✅ Approved and committed `f3efb74` |
-| M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ✅ Implemented 3 Dec (uncommitted); awaiting project-lead review |
-| M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, timeline, trend charts, completeness checks | ⏳ |
+| M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ✅ Approved and committed `dbbc775` |
+| M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, timeline, trend charts, completeness checks | ✅ AI features implemented 3 Dec (uncommitted); awaiting review. Timeline and trend charts not started (see M5 notes) |
 | P2 | Command palette, version comparison, MFA, refinements | ⏳ |
 | — | SUS evaluation (external, 6 Dec) | ⏳ |
+
+## Milestone 5 — actual results (3 Dec 2026)
+
+Schema version **6** (adds `ai_drafts`, `ai_budget`); fresh installation required. New dependency: **openai 3.63.0** plus its pinned closure (anyio, annotated-types, h11, httpcore2, httpx2, jiter, pydantic, pydantic_core, sniffio, truststore, typing-inspection). `pip-audit`: no known vulnerabilities; `pip check`: OK.
+
+### Done
+- [x] Provider interface: FakeProvider (default, deterministic, labelled "not AI"), OpenAIProvider (official SDK, fixed endpoint, model allowlist, strict JSON schema, no tools), LocalProvider placeholder.
+- [x] Privacy and security gateway: session, provider from config, parameter validation, rate limits, verified owner-scoped context, external eligibility, minimization, size limits, budget, circuit breaker, timeout, schema and citation validation, audit.
+- [x] Pinned curated dataset (`DATASET_SHA256`) and a signed, CLI-only curated marker on every seeded version; browser edits reset provenance and lose eligibility.
+- [x] Patient briefing (vertical slice), curated Q&A (6 questions; free text local only), documentation drafts (encounter summary / progress note) with edit, reject, 24 h expiry and approval into a signed `ai-assisted` clinical note through the existing write path.
+- [x] Deterministic completeness checks.
+- [x] Intelligence workspace per patient, drafts overview, Sentinel draft counts and intelligence activity.
+- [x] Tests: **583 passed** (516 pre-existing + 67 new: 54 in `test_m5_intelligence.py` plus sweep cases), coverage **93%** (`services/ai/*` 94-100%). `git diff --check` clean.
+- [x] Browser smoke test (FakeProvider, throwaway installation): seed → patient → Intelligence (demo provider status, no gaps for the curated patient) → briefing (9 cited items across 5 sections, demo banner, disclaimer, source link opens the entry) → curated "latest BP" answered with citation → free-text question answered "not in record" → encounter-summary draft (7 sources) → title edit → approval refused without confirmation → approved → AI-assisted note with pill → draft "approved" → Sentinel verified (1 draft) → drafts overview. No console errors except the intended 400.
+
+### Release strategy (project decision, 3 Dec 2026)
+- Live OpenAI inference is **temporary**, for the 7 Dec presentation only, with curated fictional records on a separate development installation. External inference stays disabled by default and is refused by the assessment configuration.
+- **After the presentation:** create a separate security-assessment release that removes the OpenAI adapter, the SDK and its transitive pins, the external-inference paths, credentials and configuration (checklist in `docs/AI.md`, "Release strategy").
+- **Decision pending (project lead):** keep FakeProvider-only Intelligence (option A) or remove Intelligence entirely (option B).
+- **Isolation done now:** the adapter moved to `services/ai/openai_provider.py` (lazy import only when configured); completeness checks moved to `services/quality.py`; a regression test proves the default app loads neither the adapter nor the SDK.
+- **Tests after this change: 585 passed.**
+
+### Deviations / decisions for review
+- **No paid OpenAI call was made.** The adapter is verified against a recording fake of the SDK; live compatibility of the allowlisted models (`gpt-5-mini`, `gpt-5-nano`, `gpt-5`) with Chat Completions strict JSON schema must be confirmed by the operator before a demo.
+- **Model allowlist** chosen from current documentation; `gpt-4.1-mini` was avoided because it is scheduled for shutdown in January 2027.
+- **Budget in estimated micro-USD** from a configurable conservative price, not real billing.
+- **Seeded records keep the doctor as signed author;** curated status is the signed marker, not a separate system identity (AI.md previously described a "system author").
+- **Web edits now set provenance to `user`** (patients and entries); previously provenance was unchanged on edit.
+- **Generation is a full-page POST** without a JavaScript loading indicator.
+- **Timeline and trend charts** (also listed under M5/P1) were not implemented; this milestone prioritized the AI features as instructed.
+- Not done: dark-mode, mobile and keyboard checks of the new pages; a red-team prompt-injection evaluation against a real model.
 
 ## Milestone 4 — actual results (3 Dec 2026)
 

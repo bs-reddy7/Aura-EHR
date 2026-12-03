@@ -294,7 +294,9 @@ def verify_doctor_records(owner_public_id: str):
         refresh_if_changed(rt)
         owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
         check_user(rt.keys, rt.expected, owner)
-        counts = {'patient': _counter(), ENTRY: _counter(), IMAGE: _counter()}
+        from ..models import AIDraft
+        from .ai.drafts import verify_draft
+        counts = {'patient': _counter(), ENTRY: _counter(), IMAGE: _counter(), 'ai_draft': _counter()}
         problems = []
         seen = set()
         patients = db.session.execute(select(Patient).where(Patient.owner_id == owner.id)
@@ -322,6 +324,8 @@ def verify_doctor_records(owner_public_id: str):
                 select(ClinicalEntry).where(ClinicalEntry.patient_id == patient.id)).scalars()]
             children += [(IMAGE, i) for i in db.session.execute(
                 select(PatientImage).where(PatientImage.patient_id == patient.id)).scalars()]
+            children += [('ai_draft', d) for d in db.session.execute(
+                select(AIDraft).where(AIDraft.patient_id == patient.id)).scalars()]
             for kind, row in children:
                 seen.add((kind, row.public_id))
                 if not patient_ok:
@@ -330,12 +334,14 @@ def verify_doctor_records(owner_public_id: str):
                 try:
                     if kind == ENTRY:
                         verify_entry(row, patient, owner, rt.expected, rt.keys)
-                    else:
+                    elif kind == IMAGE:
                         verify_image(row, patient, owner, rt.expected, rt.keys, content=True)
+                    else:
+                        verify_draft(row, patient, owner, rt.expected, rt.keys)
                 except RecordIntegrityError:
                     fail(kind, row.public_id, 'verification_failed', patient.public_id)
                     continue
-                counts[kind]['deleted' if row.is_deleted or patient.is_deleted else 'verified'] += 1
+                counts[kind]['deleted' if getattr(row, 'is_deleted', False) or patient.is_deleted else 'verified'] += 1
         for key, (parent, own) in sorted(rt.record_links.items()):
             mine = own == owner_public_id if key[0] == 'patient' else parent in my_patient_ids
             if mine and key not in seen:

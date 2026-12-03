@@ -40,7 +40,7 @@ from .integrity import DOMAIN_META, verify_mac
 from .writer import WriterLock
 
 FATAL, OBJECT, NOTICE = "fatal", "object", "notice"
-CLINICAL_TYPES = ("patient", "clinical_entry", "patient_image")
+CLINICAL_TYPES = ("patient", "clinical_entry", "patient_image", "ai_draft")
 
 
 @dataclass(frozen=True)
@@ -272,6 +272,19 @@ def _reconcile(keys: KeyRing, expected: dict) -> list[Finding]:
             verify_image(image, patient, owner, expected, keys, content=True)
         except RecordIntegrityError:
             findings.append(Finding(OBJECT, 'clinical_integrity_failure', f'{IMAGE}:{image.public_id}'))
+
+    from ..models import AIDraft
+    from .ai.drafts import verify_draft
+    for draft in db.session.execute(select(AIDraft)).scalars():
+        seen.add(("ai_draft", draft.public_id))
+        patient = patients.get(draft.patient_id)
+        owner = users.get(patient.owner_id) if patient is not None else None
+        try:
+            if owner is None:
+                raise RecordIntegrityError('missing patient or owner')
+            verify_draft(draft, patient, owner, expected, keys)
+        except RecordIntegrityError:
+            findings.append(Finding(OBJECT, 'clinical_integrity_failure', f'ai_draft:{draft.public_id}'))
 
     for key in expected:
         if key[0] in (USER, SESSION, TOKEN) + CLINICAL_TYPES and key not in seen:

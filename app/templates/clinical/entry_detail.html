@@ -10,7 +10,7 @@
   <a class="btn btn-primary" href="{{ url_for('clinical.entry_edit', patient_id=patient.public_id, entry_id=entry.public_id) }}">Edit</a>
 {% endcall %}
 <section class="card"><div class="card-body">
-  {% if entry.provenance != 'user' %}<p>{{ pill("Synthetic demonstration record", "neutral") }}</p>{% endif %}
+  {% if entry.provenance == 'curated-demo-v1' %}<p>{{ pill("Synthetic demonstration record", "neutral") }}</p>{% elif entry.provenance == 'ai-assisted' %}<p data-aura-ai-assisted>{{ pill("AI-assisted documentation, approved by physician", "warning") }}</p>{% endif %}
   {{ entry_rows(entry.rows) }}
   <p class="small text-muted mt-3 mb-0">Integrity verified: authenticated version {{ entry.current_version_no }}, bound to this patient and to your account.</p>
 </div></section>

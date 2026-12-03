@@ -10,7 +10,7 @@
 {{ nav_item("Patients", "users", url_for("clinical.patients"), active=(request.endpoint == "clinical.patients")) }}
 {{ nav_item("Clinical records", "file-text", unavailable_note="M3") }}
 <div class="aura-nav-label">AURA</div>
-{{ nav_item("AURA Intelligence", "sparkles", unavailable_note="M5") }}
+{{ nav_item("AURA Intelligence", "sparkles", url_for("intelligence.drafts_overview"), active=(request.endpoint or "").startswith("intelligence.")) }}
 {{ nav_item("AURA Sentinel", "shield-check", url_for("sentinel.overview"), active=(request.endpoint or "").startswith("sentinel.")) }}
 <div class="aura-nav-label">Account</div>
 {{ nav_item("Profile", "user", url_for("account.profile"), active=(request.endpoint == "account.profile")) }}

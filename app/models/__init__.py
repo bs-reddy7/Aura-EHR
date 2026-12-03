@@ -9,7 +9,7 @@ db = SQLAlchemy()
 
 from .audit import AuditEvent, InstallationMeta  # noqa: E402,F401
 from .auth import AuthToken, User, UserSession  # noqa: E402,F401
-from .clinical import ENTRY_TYPES, ClinicalEntry, Patient, PatientImage, RecordVersion  # noqa: E402,F401
+from .clinical import ENTRY_TYPES, AIBudget, AIDraft, ClinicalEntry, Patient, PatientImage, RecordVersion  # noqa: E402,F401
 
 # Append-only enforcement inside SQLite (defence in depth; the MAC chain is the real control).
 APPEND_ONLY_TRIGGERS = [
@@ -27,4 +27,4 @@ APPEND_ONLY_TRIGGERS = [
        BEGIN SELECT RAISE(ABORT, 'installation_meta is immutable'); END""",
 ]
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6

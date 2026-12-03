@@ -9,7 +9,7 @@ University Health Informatics project: a locally hosted, security-first, AI-assi
 > **Synthetic data only.** Never enter real patient information.
 > **Status:** Milestone 2 is complete; Milestone 3 is in progress. See [docs/TASKS.md](docs/TASKS.md). Images and AI are **not yet implemented**.
 
-**Status (M4 implemented, pending project-lead review):** patient CRUD, six typed clinical entry types, secure medical images (JPEG/PNG, sanitized, privately stored, signed manifests) and the doctor-scoped AURA Sentinel page, all with signed versions, tombstones and verify-before-disclose. AI (M5) is not implemented. Schema version **5** requires a new installation at unused paths (including a new `AURA_UPLOAD_DIR`); there is no migration. Do not initialize over or delete an existing installation; retain its database, checkpoints, uploads and keys separately.
+**Status (M5 implemented, pending project-lead review):** patient CRUD, six typed clinical entry types, secure medical images (JPEG/PNG, sanitized, privately stored, signed manifests) and the doctor-scoped AURA Sentinel page, all with signed versions, tombstones and verify-before-disclose. AURA Intelligence (M5) adds patient briefings, curated record Q&A, physician-reviewed documentation drafts and deterministic completeness checks through a privacy gateway; the default provider is an offline deterministic demonstration provider (not AI). Schema version **6** requires a new installation at unused paths (including a new `AURA_UPLOAD_DIR`); there is no migration. Do not initialize over or delete an existing installation; retain its database, checkpoints, uploads and keys separately.
 
 ## Requirements
 
@@ -42,6 +42,10 @@ Images are stored under `AURA_UPLOAD_DIR` (default `instance\uploads`, git-ignor
 .\.venv\Scripts\python.exe -m app.cli image-orphans --quarantine  # move to <AURA_UPLOAD_DIR>\orphaned (never deletes)
 ```
 
+### AURA Intelligence
+
+By default `AI_PROVIDER=fake`: an offline, deterministic, template-based provider whose output is labelled "not AI". No data leaves the computer and no key is needed. Real OpenAI inference is opt-in for local development only, and only for unmodified records seeded from the pinned curated demonstration dataset; see `docs/AI.md` ("Enabling real OpenAI inference locally"). The assessment configuration refuses to start with an API key, a non-fake provider or external inference enabled. AURA is an educational prototype designed with GDPR principles in mind, not a certified GDPR-compliant product.
+
 ### Demonstration data
 
 1. Start the app, register a doctor (for example username `drdemo`) at `/register`, and confirm it with the link in the outbox (see below).
@@ -53,7 +57,7 @@ Images are stored under `AURA_UPLOAD_DIR` (default `instance\uploads`, git-ignor
 
 This adds five fictional patients with 28 entries and two demonstration revisions (one dosage change, one tombstoned note). Writes go through the normal clinical services, so every row is validated, owner-bound, signed, audited and checkpointed, and labelled `curated-demo-v1` in its signed payload. It never deletes or overwrites data, refuses unconfirmed accounts, and refuses to run a second time for the same doctor. A running server picks up the change on its next request (external-change re-verification). The audit actor is the doctor, but every seeded event carries `channel: operator-cli` (browser actions carry `channel: web`), shown as an "Operator CLI" tag in AURA Sentinel; the provenance is also in the signed payload. Seeded patients have no images; upload fictional images through the browser.
 
-Demo walkthrough: sign in → Patients → a patient → *Upload image* (any JPEG/PNG) → open it, edit the caption, view history, delete → *AURA Sentinel* → *Verify my records now*. To demonstrate tamper detection on a **throwaway** installation only, flip a byte in a file under `<AURA_UPLOAD_DIR>\images\` and reload: the image is withheld, the patient page shows the integrity alert and Sentinel lists the record.
+Demo walkthrough (Intelligence): open a seeded patient → *AURA Intelligence* → *Generate briefing* → follow a source link → ask a curated question → *Generate draft* (encounter summary) → edit → tick the review box → *Approve as clinical note*. Demo walkthrough (images and Sentinel): sign in → Patients → a patient → *Upload image* (any JPEG/PNG) → open it, edit the caption, view history, delete → *AURA Sentinel* → *Verify my records now*. To demonstrate tamper detection on a **throwaway** installation only, flip a byte in a file under `<AURA_UPLOAD_DIR>\images\` and reload: the image is withheld, the patient page shows the integrity alert and Sentinel lists the record.
 
 ## Run
 

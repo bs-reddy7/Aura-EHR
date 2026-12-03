@@ -32,6 +32,11 @@ CATEGORIES: dict[str, dict[str, str]] = {
         'PATIENT_ACCESS_DENIED': 'Patient access denied', 'ENTRY_ACCESS_DENIED': 'Clinical entry access denied',
         'IMAGE_ACCESS_DENIED': 'Image access denied',
     },
+    'intelligence': {
+        'AI_REQUEST': 'AI request', 'AI_DRAFT_CREATED': 'AI draft created', 'AI_DRAFT_UPDATED': 'AI draft edited',
+        'AI_DRAFT_REJECTED': 'AI draft rejected', 'AI_DRAFT_APPROVED': 'AI draft approved as clinical note',
+        'AI_DRAFT_ACCESS_DENIED': 'AI draft access denied',
+    },
     'integrity': {
         'INTEGRITY_FAILURE': 'Integrity verification failed', 'RECORDS_VERIFIED': 'Manual record verification',
     },
@@ -47,7 +52,8 @@ CATEGORIES: dict[str, dict[str, str]] = {
 }
 LABELS = {action: label for group in CATEGORIES.values() for action, label in group.items()}
 OUTCOMES = ('success', 'denied', 'failure', 'info')
-SAFE_DETAIL_KEYS = ('code', 'channel', 'entry_type', 'patients', 'entries', 'images', 'problems')
+SAFE_DETAIL_KEYS = ('code', 'channel', 'entry_type', 'patients', 'entries', 'images', 'problems',
+                    'task', 'provider', 'external')
 
 
 def doctor_record_ids(owner_public_id: str) -> set[str]:

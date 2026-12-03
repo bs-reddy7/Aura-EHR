@@ -92,6 +92,27 @@ def _provenance() -> str:
     return 'user' if has_request_context() else (_operator_provenance.get() or 'user')
 
 
+AI_ASSISTED_PROVENANCE = 'ai-assisted'
+
+
+def _curated_marker(curated) -> dict | None:
+    """The signed curated-dataset marker ({dataset digest, item}). Honoured only for the
+    operator seeding CLI (no HTTP request, operator context active); ignored otherwise."""
+    if curated is None or has_request_context() or _operator_provenance.get() is None:
+        return None
+    if (not isinstance(curated, dict) or set(curated) != {'dataset', 'item'}
+            or not isinstance(curated['dataset'], str) or len(curated['dataset']) != 64
+            or not isinstance(curated['item'], str) or not 1 <= len(curated['item']) <= 32):
+        raise ValueError('invalid curated marker')
+    return {'dataset': curated['dataset'], 'item': curated['item']}
+
+
+def _edit_provenance(current: str) -> str:
+    """Any browser edit makes a record user-authored, so it loses curated (and therefore
+    external-inference) status. Operator seeding revisions keep their provenance."""
+    return current if not has_request_context() else 'user'
+
+
 def _channel() -> str:
     """Recorded in every clinical audit event. The operator path is never active inside an
     HTTP request, whatever the request contains (see _check_request_identity)."""
@@ -187,20 +208,23 @@ def patient_snapshot(patient, owner):
             'owner_public_id': owner.public_id}
 
 
-def verify_patient(patient, owner, expected, keys):
-    _verify_chain('patient', patient.public_id, patient.current_version_no,
+def verify_patient(patient, owner, expected, keys) -> list[dict]:
+    """Verify a patient; returns the signed payloads (oldest first)."""
+    return _verify_chain('patient', patient.public_id, patient.current_version_no,
                   {'owner_public_id': owner.public_id, 'patient_public_id': patient.public_id,
                    'author_public_id': owner.public_id},
                   patient_snapshot(patient, owner), expected, keys)
 
 
-def _append_patient(tx, patient, owner, action):
+def _append_patient(tx, patient, owner, action, curated=None):
+    marker = _curated_marker(curated)
     _append_version(tx, record_type='patient', public_id=patient.public_id, version_no=patient.current_version_no,
                     owner=owner, patient_public_id=patient.public_id, action=action,
-                    data=patient_snapshot(patient, owner), audit_action='PATIENT_' + action.upper())
+                    data=patient_snapshot(patient, owner), audit_action='PATIENT_' + action.upper(),
+                    extra={'curated': marker} if marker else None)
 
 
-def create_patient(owner_public_id: str, *, full_name: str, date_of_birth: str) -> str:
+def create_patient(owner_public_id: str, *, full_name: str, date_of_birth: str, curated=None) -> str:
     name, dob = validate_patient(full_name, date_of_birth)
     with audited_write() as tx:
         owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
@@ -209,7 +233,7 @@ def create_patient(owner_public_id: str, *, full_name: str, date_of_birth: str) 
                           date_of_birth=dob, provenance=_provenance(), is_deleted=False, current_version_no=1)
         db.session.add(patient)
         db.session.flush()
-        _append_patient(tx, patient, owner, 'created')
+        _append_patient(tx, patient, owner, 'created', curated)
         return patient.public_id
 
 
@@ -231,6 +255,7 @@ def change_patient(owner_public_id: str, patient_public_id: str, expected_versio
             patient.is_deleted = True
         else:
             patient.full_name, patient.date_of_birth = values
+            patient.provenance = _edit_provenance(patient.provenance)
         patient.current_version_no += 1
         _append_patient(tx, patient, owner, 'deleted' if delete else 'updated')
         return True
@@ -248,26 +273,42 @@ def entry_snapshot(entry, patient, owner) -> dict:
             'provenance': entry.provenance, 'is_deleted': entry.is_deleted, 'fields': entry_fields(entry)}
 
 
-def verify_entry(entry, patient, owner, expected, keys):
+def verify_entry(entry, patient, owner, expected, keys) -> list[dict]:
     """Raise RecordIntegrityError unless the entry is authentic, current and bound to
-    this patient and owner. Columns of other entry types must be empty."""
+    this patient and owner. Columns of other entry types must be empty. Returns the
+    signed payloads (oldest first)."""
     spec = TYPES.get(entry.entry_type)
     if spec is None or entry.patient_id != patient.id:
         raise RecordIntegrityError('invalid entry binding')
     own = {f.name for f in spec.fields}
     if any(getattr(entry, name) is not None for name in ALL_FIELDS if name not in own):
         raise RecordIntegrityError('foreign columns populated')
-    _verify_chain(ENTRY, entry.public_id, entry.current_version_no,
+    return _verify_chain(ENTRY, entry.public_id, entry.current_version_no,
                   {'owner_public_id': owner.public_id, 'patient_public_id': patient.public_id,
                    'author_public_id': owner.public_id, 'entry_type': entry.entry_type},
                   entry_snapshot(entry, patient, owner), expected, keys)
 
 
-def _append_entry(tx, entry, patient, owner, action):
+def _append_entry(tx, entry, patient, owner, action, extra=None):
     _append_version(tx, record_type=ENTRY, public_id=entry.public_id, version_no=entry.current_version_no,
                     owner=owner, patient_public_id=patient.public_id, action=action,
                     data=entry_snapshot(entry, patient, owner), audit_action='ENTRY_' + action.upper(),
-                    extra={'entry_type': entry.entry_type}, details={'entry_type': entry.entry_type})
+                    extra={'entry_type': entry.entry_type, **(extra or {})}, details={'entry_type': entry.entry_type})
+
+
+def insert_entry_in_tx(tx, owner, patient, entry_type: str, *, effective_date: str, values: dict,
+                       provenance: str, extra: dict | None = None):
+    """Validate and create an entry inside the caller's audited transaction (the caller has
+    already verified the session, owner and patient). Shared by create_entry and AI draft
+    approval so there is exactly one clinical write path."""
+    day, clean = validate_entry(entry_type, effective_date, values, not_before=patient.date_of_birth)
+    entry = ClinicalEntry(public_id=str(uuid.uuid4()), patient_id=patient.id, entry_type=entry_type,
+                          effective_date=day, provenance=provenance, is_deleted=False,
+                          current_version_no=1, **clean)
+    db.session.add(entry)
+    db.session.flush()
+    _append_entry(tx, entry, patient, owner, 'created', extra)
+    return entry
 
 
 DENIED_ACTIONS = {'patient': 'PATIENT_ACCESS_DENIED', ENTRY: 'ENTRY_ACCESS_DENIED', IMAGE: 'IMAGE_ACCESS_DENIED'}
@@ -281,7 +322,7 @@ def _deny(tx, owner_public_id, target_type, public_id, patient_public_id=None):
 
 
 def create_entry(owner_public_id: str, patient_public_id: str, entry_type: str, *,
-                 effective_date: str, values: dict) -> str | None:
+                 effective_date: str, values: dict, curated=None) -> str | None:
     """Create a typed entry. Returns its public ID, or None if the patient is not owned."""
     from .access import owned_patient
     if entry_type not in TYPES:
@@ -293,18 +334,15 @@ def create_entry(owner_public_id: str, patient_public_id: str, entry_type: str, 
         if patient is None:
             _deny(tx, owner_public_id, 'patient', patient_public_id)
             return None
-        day, clean = validate_entry(entry_type, effective_date, values, not_before=patient.date_of_birth)
-        entry = ClinicalEntry(public_id=str(uuid.uuid4()), patient_id=patient.id, entry_type=entry_type,
-                              effective_date=day, provenance=_provenance(), is_deleted=False,
-                              current_version_no=1, **clean)
-        db.session.add(entry)
-        db.session.flush()
-        _append_entry(tx, entry, patient, owner, 'created')
+        marker = _curated_marker(curated)
+        entry = insert_entry_in_tx(tx, owner, patient, entry_type, effective_date=effective_date, values=values,
+                                   provenance=_provenance(), extra={'curated': marker} if marker else None)
         return entry.public_id
 
 
 def change_entry(owner_public_id: str, patient_public_id: str, entry_public_id: str, expected_version: int, *,
-                 effective_date: str | None = None, values: dict | None = None, delete: bool = False) -> bool:
+                 effective_date: str | None = None, values: dict | None = None, delete: bool = False,
+                 curated=None) -> bool:
     """Update or tombstone an entry. False if the patient or entry is not accessible."""
     from .access import owned_patient
     with audited_write() as tx:
@@ -334,8 +372,11 @@ def change_entry(owner_public_id: str, patient_public_id: str, entry_public_id: 
             entry.effective_date = day
             for name, value in clean.items():
                 setattr(entry, name, value)
+            entry.provenance = _edit_provenance(entry.provenance)
         entry.current_version_no += 1
-        _append_entry(tx, entry, patient, owner, 'deleted' if delete else 'updated')
+        marker = _curated_marker(curated)
+        _append_entry(tx, entry, patient, owner, 'deleted' if delete else 'updated',
+                      {'curated': marker} if marker else None)
         return True
 
 

@@ -32,7 +32,7 @@
   <div class="table-responsive"><table class="aura-table" data-aura-record-counts>
     <thead><tr><th scope="col">Record type</th><th scope="col">Verified (active)</th><th scope="col">Verified (deleted)</th><th scope="col">Withheld</th><th scope="col">Missing</th></tr></thead>
     <tbody>
-    {% for key, label in (('patient', 'Patients'), ('clinical_entry', 'Clinical entries'), ('patient_image', 'Medical images')) %}
+    {% for key, label in (('patient', 'Patients'), ('clinical_entry', 'Clinical entries'), ('patient_image', 'Medical images'), ('ai_draft', 'AI documentation drafts')) %}
       {% set c = report.counts[key] %}
       <tr data-aura-count="{{ key }}" data-verified="{{ c.verified }}" data-deleted="{{ c.deleted }}" data-withheld="{{ c.withheld }}" data-missing="{{ c.missing }}">
         <td>{{ label }}</td><td>{{ c.verified }}</td><td>{{ c.deleted }}</td>

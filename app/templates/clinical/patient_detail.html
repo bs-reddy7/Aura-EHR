@@ -3,6 +3,7 @@
 {% block title %}{{ patient.full_name }}{% endblock %}{% block page_title %}Patient{% endblock %}
 {% block content %}
 {% call page_header(patient.full_name, "Date of birth: " ~ patient.date_of_birth, eyebrow="Patient record") %}
+  <a class="btn btn-primary" href="{{ url_for('intelligence.workspace', patient_id=patient.public_id) }}" data-aura-intelligence-link>AURA Intelligence</a>
   <a class="btn btn-outline" href="{{ url_for('clinical.patient_edit', patient_id=patient.public_id) }}">Edit</a>
   <a class="btn btn-outline" href="{{ url_for('clinical.patient_history', patient_id=patient.public_id) }}">History</a>
   <a class="btn btn-outline" href="{{ url_for('clinical.patient_delete_confirmation', patient_id=patient.public_id) }}">Delete patient</a>

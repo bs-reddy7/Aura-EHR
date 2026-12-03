@@ -7,7 +7,7 @@ Every connection sets:
 - The driver's implicit transactions are disabled; SQLAlchemy emits an explicit `BEGIN`.
 - All writes are serialized by the writer lock.
 
-**Initialization is explicit** (`python -m app.cli init-db`) and refuses to run if a database or checkpoints already exist. The app refuses to start if the database is missing and never recreates it. `installation_meta.schema_version` must match the code (currently **5**); M2 and schema-3/4 installations require a separate fresh installation, with no automatic migration or overwrite.
+**Initialization is explicit** (`python -m app.cli init-db`) and refuses to run if a database or checkpoints already exist. The app refuses to start if the database is missing and never recreates it. `installation_meta.schema_version` must match the code (currently **6**); M2 and schema-3/4/5 installations require a separate fresh installation, with no automatic migration or overwrite.
 
 Conventions:
 - `id` is an internal integer primary key. `public_id` is a random UUIDv4 used in URLs and audit records.
@@ -32,7 +32,9 @@ The signed payload for sessions and tokens includes the **owning user's public_i
 | `patients` | id, public_id (unique UUID), owner_id → users (RESTRICT), full_name, date_of_birth, provenance, is_deleted, current_version_no | index on owner_id |
 | `clinical_entries` | id, public_id (unique UUID), patient_id → patients (RESTRICT), entry_type, effective_date, provenance, is_deleted, current_version_no, plus typed nullable columns per type (below) | `entry_type` CHECK in the six types, `current_version_no >= 1`, index on patient_id |
 | `patient_images` | id, public_id (unique UUID), patient_id → patients (RESTRICT), stored_name (unique, server-generated `<32 hex>.jpg/.png`), is_deleted, current_version_no | `current_version_no >= 1`, index on patient_id |
-| `record_versions` | id, record_type (`patient` / `clinical_entry` / `patient_image`), record_public_id, version_no, payload (canonical JSON), prev_mac, mac, key_id, created_at | unique (record_type, record_public_id, version_no); append-only triggers |
+| `ai_drafts` (M5, schema 6) | id, public_id (unique UUID), patient_id → patients (RESTRICT), status (`pending`/`approved`/`rejected`), expires_at, current_version_no | status CHECK, version CHECK, index on patient_id; status and expiry must equal the latest signed draft version |
+| `ai_budget` (M5) | day (PK, UTC `YYYY-MM-DD`), requests, reserved_micro_usd, spent_micro_usd | non-negative CHECK. **Unsigned operational counters**, written only by `services/ai/budget.py` through `maintenance_write` with conditional updates. Tampering can only raise or lower the *application* spending estimate (documented limit). |
+| `record_versions` | id, record_type (`patient` / `clinical_entry` / `patient_image` / `ai_draft`), record_public_id, version_no, payload (canonical JSON), prev_mac, mac, key_id, created_at | unique (record_type, record_public_id, version_no); append-only triggers |
 
 Typed columns of `clinical_entries` (`effective_date` is the date shown in the "Date" column):
 
@@ -49,6 +51,8 @@ The field registry `app/services/entry_types.py` is the single allowlist and val
 
 The signed version payload (`AURA-CLINICAL-VERSION-v1`, record key) contains record_type, record_public_id, schema_version, owner_public_id, patient_public_id, author_public_id, version_no, prev_mac, created_at, action, key_id, `entry_type` (entries) and `data`. For entries `data` = {entry_type, patient_public_id, owner_public_id, effective_date, provenance, is_deleted, fields{…}}.
 
+**Signed provenance (M5).** Patient and entry versions written by the seeding CLI carry `curated: {dataset: <pinned SHA-256>, item: "p<i>" / "p<i>.e<j>"}` in the signed payload (used for external-inference eligibility, `docs/AI.md`). Browser edits reset `provenance` to `user`. Notes created by approving an AI draft have `provenance='ai-assisted'` and `ai: {draft, provider, model, demo, sources[{record_type, public_id, version_no}]}` in their signed payload. **Draft versions** (`record_type='ai_draft'`) sign {patient, owner, status, title, body, kind, provider, model, demo, sources, unsupported, expires_at, approved_entry_public_id}.
+
 **Image manifests.** As planned, image metadata lives only in the signed manifest (`record_versions.data`), not in `patient_images`: {patient_public_id, owner_public_id, stored_name, mime_type, byte_length, width, height, sha256 (of the stored re-encoded bytes), caption, provenance, is_deleted}. The row's stored_name and is_deleted must equal the latest manifest; the content fields (stored_name, MIME type, size, dimensions, SHA-256) must be identical in every version (image bytes are immutable; only the caption and the deletion state change). Files live under `AURA_UPLOAD_DIR` (see `docs/ARCHITECTURE.md`), never in the database.
 
 ## Planned tables
@@ -56,7 +60,6 @@ The signed version payload (`AURA-CLINICAL-VERSION-v1`, record key) contains rec
 | Table | Key columns | Milestone |
 |---|---|---|
 | `integrity_incidents` | not implemented: incidents are authenticated `INTEGRITY_FAILURE` audit events, which Sentinel reads (doctor-scoped) | dropped in M4 (decision for review) |
-| `ai_drafts`, `ai_budget` | see `docs/AI.md` | M5 |
 
 ## Relationships
 

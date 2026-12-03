@@ -24,6 +24,8 @@ LIMITS: dict[str, tuple[int, int]] = {
     "password_change_user": (5, 900),
     "sentinel_verify_user": (5, 300),
     "image_upload_user": (20, 600),
+    "ai_user_minute": (10, 60),
+    "ai_user_day": (50, 86400),
 }
 
 

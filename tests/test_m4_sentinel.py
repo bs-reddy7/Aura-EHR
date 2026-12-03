@@ -49,14 +49,15 @@ def test_sentinel_counts_are_accurate(logged_in):
     token = csrf_for(client, gone + '/delete')
     assert client.post(gone + '/delete', data={'csrf_token': token, 'expected_version_no': '1'}).status_code == 302
     html = client.get('/sentinel/').get_data(as_text=True)
-    assert _counts(html) == {'patient': (2, 1, 0, 0), 'clinical_entry': (2, 2, 0, 0), 'patient_image': (1, 0, 0, 0)}
+    assert _counts(html) == {'patient': (2, 1, 0, 0), 'clinical_entry': (2, 2, 0, 0), 'patient_image': (1, 0, 0, 0),
+                             'ai_draft': (0, 0, 0, 0)}
     assert _status(html) == 'verified' and 'All your records verified' in html
 
 
 def test_sentinel_empty_account_is_not_shown_as_failure(logged_in):
     client, _ = logged_in
     html = client.get('/sentinel/').get_data(as_text=True)
-    assert _counts(html) == {k: (0, 0, 0, 0) for k in ('patient', 'clinical_entry', 'patient_image')}
+    assert _counts(html) == {k: (0, 0, 0, 0) for k in ('patient', 'clinical_entry', 'patient_image', 'ai_draft')}
     assert _status(html) == 'verified'
 
 

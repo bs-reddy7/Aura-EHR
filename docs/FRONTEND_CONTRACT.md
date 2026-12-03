@@ -1,4 +1,4 @@
-# Frontend integration contract — M3/M4
+# Frontend integration contract — M3/M4/M5
 
 All routes below require a valid doctor session. Patient identifiers are random public UUIDs, not authorization credentials. Other doctors' and nonexistent patients return 404. Clinical data must remain escaped by Jinja; scripts and styles must conform to the existing CSP.
 
@@ -68,4 +68,26 @@ CSRF tokens are required for every POST. Inputs use explicit server-side allowli
 
 Activity row: `seq`, `ts`, `action`, `label`, `outcome`, `valid`, `actor` ("You"/"System"), `target_type`, `target_public_id`, `patient_public_id`, `details` (only `code`, `channel`, `entry_type`, counts). Invalid rows have no target or details. Hooks: `data-aura-verification-status="verified|failed"`, `data-aura-count="<type>"` with `data-verified/deleted/withheld/missing`, `data-aura-problem="<id>"`, `data-aura-lockdown`, `data-aura-activity`, `data-aura-event="<ACTION>"`, `data-aura-event-valid`. A failed verification must never be styled as success; show "unavailable" rather than zero if a count cannot be computed.
 
-AI (M5) and patient sharing (out of scope) are not implemented. The templates are functional minimal pages using the existing design system; visual polish may change markup but must keep the field names, endpoints, variables and `data-aura-*` hooks above, keep autoescaping, and must never show an empty state as "none recorded" while `withheld` is non-zero.
+### AURA Intelligence
+
+| Endpoint | Methods / path | Variables and input |
+|---|---|---|
+| `intelligence.workspace` | GET `/patients/<patient_id>/intelligence` | `patient`, `ctx` (`sources`, `withheld`, `excluded_ineligible`, `images_excluded`, `truncated`, `complete`, `checks` [{code, message}], `external`, `patient_eligible`, `patient_reason`), `provider` ({available, reason, name, external, demo, model}), `questions` (key → text), `draft_kinds`, `encounters` (verified encounter sources: `public_id`, `effective_date`, `title`), `drafts`, `drafts_withheld`, `error` (None or {code, message}) |
+| `intelligence.briefing` | POST `/patients/<patient_id>/intelligence/briefing` | `csrf_token`. Renders `intelligence/result.html`; refusals re-render the workspace with `error` and status 400/403/429/502/503 |
+| `intelligence.ask` | POST `/patients/<patient_id>/intelligence/ask` | `csrf_token`, `question` (one of `allergies`, `medications`, `latest_bp`, `encounters`, `conditions`, `missing_fields`, or `free_text` for non-external providers only), `free_text` (≤ 300) |
+| `intelligence.draft_create` | POST `/patients/<patient_id>/intelligence/drafts` | `csrf_token`, `kind` (`encounter_summary` / `progress_note`), `encounter` (encounter public ID for summaries) → redirect to draft |
+| `intelligence.draft_detail` | GET `/patients/<patient_id>/intelligence/drafts/<draft_id>` | `patient`, `draft` (`public_id`, `current_version_no`, `status`, `expired`, `title`, `body`, `kind`, `provider`, `model`, `demo`, `sources` [{alias, record_type, public_id, version_no}], `unsupported`, `expires_at`, `approved_entry_public_id`), `errors` |
+| `intelligence.draft_edit` | POST `…/drafts/<draft_id>/edit` | `csrf_token`, `expected_version_no`, `title`, `body`; 409 if stale/expired/not pending; 400 on validation errors |
+| `intelligence.draft_approve` | POST `…/drafts/<draft_id>/approve` | `csrf_token`, `expected_version_no`, `confirm_review=y` (400 without it); success → redirect to the new note; 409 if stale/expired/not pending or any source version changed |
+| `intelligence.draft_reject` | POST `…/drafts/<draft_id>/reject` | `csrf_token`, `expected_version_no` |
+| `intelligence.drafts_overview` | GET `/intelligence/` | `drafts` (each also has `patient_name`, `patient_public_id`), `withheld` |
+
+Result page (`intelligence/result.html`): `patient`, `result` (`task`, `status`, `title`, `question`, `provider`, `ctx`, `unsupported`, `items` [{section, heading, text, sources [Source: alias, entry_type, public_id, version_no], unsupported [aliases], no_source}]).
+
+Rules: render all AI text escaped (use the `multiline` macro); always show the provider banner (`data-aura-ai-demo` for FakeProvider, `data-aura-ai-generated` otherwise), the citation disclaimer and the incomplete-record warning. Never hide unsupported-citation markers. Generation buttons are disabled when `provider.available` is false; the free-text option must not be shown when `provider.external`.
+
+Hooks: `data-aura-intelligence-link`, `data-aura-ai-provider` + `data-available`, `data-aura-eligibility`, `data-aura-completeness`, `data-aura-check="<code>"`, `data-aura-ai-form="briefing|qa|draft"`, `data-aura-ai-error="<code>"`, `data-aura-ai-result`, `data-aura-ai-status`, `data-aura-ai-item="<section>"`, `data-aura-ai-empty`, `data-aura-source="<alias>"`, `data-aura-unsupported`, `data-aura-citation-note`, `data-aura-ai-incomplete`, `data-aura-ai-drafts`, `data-aura-draft`, `data-aura-draft-status`, `data-aura-draft-source`, `data-aura-draft-edit|approve|reject`, `data-aura-approved-note`, `data-aura-ai-assisted` (entry detail). Sentinel adds an `ai_draft` count row and an `intelligence` activity category.
+
+Loading state: generation is a normal form POST (no JavaScript). The page waits for the response; FakeProvider responds immediately, and external calls take up to 20 s.
+
+Patient sharing is out of scope. The templates are functional minimal pages using the existing design system; visual polish may change markup but must keep the field names, endpoints, variables and `data-aura-*` hooks above, keep autoescaping, and must never show an empty state as "none recorded" while `withheld` is non-zero.

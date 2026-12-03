@@ -15,6 +15,7 @@ from sqlalchemy import select
 from ..models import Patient, User, db
 from . import records
 from .accounts import normalize_username
+from .integrity import canonical, sha256_hex
 
 PATIENTS = [
     {
@@ -109,6 +110,17 @@ class SeedError(RuntimeError):
     pass
 
 
+# SHA-256 of the canonical encoding of PATIENTS. Changing the dataset requires updating this
+# pin deliberately (tests/test_m5_intelligence.py checks it). Seeded versions carry a signed
+# marker {dataset: DATASET_SHA256, item: "p<i>" / "p<i>.e<j>"}; external-inference eligibility
+# (services/ai/eligibility.py) requires that marker and content identical to the pinned item.
+DATASET_SHA256 = 'c44b0be093a1a394c911051e41b8db7cadc4243210f561057682c2709869dc05'
+
+
+def dataset_digest() -> str:
+    return sha256_hex(canonical(PATIENTS))
+
+
 def seed_demo(username: str) -> dict:
     """Seed the demo population for an existing, confirmed doctor. Returns counts."""
     user = db.session.execute(select(User).where(User.username == normalize_username(username or ''))).scalar_one_or_none()
@@ -120,24 +132,29 @@ def seed_demo(username: str) -> dict:
     db.session.rollback()
     if existing:
         raise SeedError('Demonstration data already exists for this doctor; nothing was changed.')
+    if dataset_digest() != DATASET_SHA256:
+        raise SeedError('The curated dataset does not match its pinned digest; refusing to seed.')
     counts = {'patients': 0, 'entries': 0, 'updates': 0}
     with records.operator_seed_context():
-        for item in PATIENTS:
-            patient_id = records.create_patient(owner, full_name=item['full_name'], date_of_birth=item['date_of_birth'])
+        for p_index, item in enumerate(PATIENTS):
+            patient_id = records.create_patient(owner, full_name=item['full_name'], date_of_birth=item['date_of_birth'],
+                                                curated={'dataset': DATASET_SHA256, 'item': f'p{p_index}'})
             counts['patients'] += 1
             created = []
-            for entry_type, day, values in item['entries']:
+            for e_index, (entry_type, day, values) in enumerate(item['entries']):
                 values = {k: v for k, v in values.items()}
-                entry_id = records.create_entry(owner, patient_id, entry_type, effective_date=day, values=values)
-                created.append((entry_id, entry_type, day, values))
+                marker = {'dataset': DATASET_SHA256, 'item': f'p{p_index}.e{e_index}'}
+                entry_id = records.create_entry(owner, patient_id, entry_type, effective_date=day, values=values,
+                                                curated=marker)
+                created.append((entry_id, entry_type, day, values, marker))
                 counts['entries'] += 1
             for index, change in item['updates']:
-                entry_id, entry_type, day, values = created[index]
+                entry_id, entry_type, day, values, marker = created[index]
                 if change == 'delete':
-                    ok = records.change_entry(owner, patient_id, entry_id, 1, delete=True)
+                    ok = records.change_entry(owner, patient_id, entry_id, 1, delete=True, curated=marker)
                 else:
                     ok = records.change_entry(owner, patient_id, entry_id, 1, effective_date=day,
-                                              values={**values, **change})
+                                              values={**values, **change}, curated=marker)
                 if not ok:  # pragma: no cover - defensive; the entry was just created
                     raise SeedError('Seeding update was refused.')
                 counts['updates'] += 1

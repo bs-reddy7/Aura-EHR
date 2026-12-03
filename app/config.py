@@ -30,6 +30,15 @@ class BaseConfig:
     # Feature switches
     DEV_PREVIEW_ENABLED = False
     AI_EXTERNAL_ENABLED = False
+    AI_PROVIDER = "fake"
+
+    # AURA Intelligence limits (docs/AI.md). The OpenAI endpoint is fixed in code.
+    AI_TIMEOUT_SECONDS = 20
+    AI_MAX_RETRIES = 1
+    AI_MAX_CONTEXT_CHARS = 12000
+    AI_MAX_OUTPUT_TOKENS = 2000
+    AI_MAX_OUTPUT_BYTES = 16384
+    AI_DRAFT_TTL_HOURS = 24
 
     # Cookies (Flask's signed cookie only carries the CSRF secret; auth sessions are
     # server-side from Milestone 2).
@@ -88,6 +97,14 @@ class BaseConfig:
             "AURA_MAIL_BACKEND": os.environ.get("AURA_MAIL_BACKEND", "outbox"),
             "AURA_MAIL_OUTBOX_DIR": os.environ.get("AURA_MAIL_OUTBOX_DIR")
             or str(PROJECT_ROOT / "instance" / "mail_outbox"),
+            # AURA Intelligence: external inference is off unless explicitly enabled.
+            "AI_PROVIDER": (os.environ.get("AI_PROVIDER") or "fake").strip().lower(),
+            "AI_EXTERNAL_ENABLED": _env_flag("AI_EXTERNAL_ENABLED"),
+            "OPENAI_API_KEY": os.environ.get("OPENAI_API_KEY") or None,
+            "AI_OPENAI_MODEL": (os.environ.get("AI_OPENAI_MODEL") or "gpt-5-mini").strip(),
+            "AI_DAILY_BUDGET_USD": os.environ.get("AI_DAILY_BUDGET_USD", "1.00"),
+            "AI_DAILY_REQUEST_CAP": os.environ.get("AI_DAILY_REQUEST_CAP", "200"),
+            "AI_PRICE_PER_1M_TOKENS_USD": os.environ.get("AI_PRICE_PER_1M_TOKENS_USD", "15.00"),
             # Private medical image store (never under app/; served only by authorized routes).
             "AURA_UPLOAD_DIR": os.environ.get("AURA_UPLOAD_DIR") or str(PROJECT_ROOT / "instance" / "uploads"),
             "AURA_MAIL_FROM": os.environ.get("AURA_MAIL_FROM", "AURA EHR <no-reply@aura.local>"),
@@ -127,6 +144,13 @@ class TestingConfig(BaseConfig):
             "AURA_MAIL_BACKEND": "outbox",
             "AURA_MAIL_OUTBOX_DIR": None,
             "AURA_UPLOAD_DIR": None,
+            "AI_PROVIDER": "fake",
+            "AI_EXTERNAL_ENABLED": False,
+            "OPENAI_API_KEY": None,
+            "AI_OPENAI_MODEL": "gpt-5-mini",
+            "AI_DAILY_BUDGET_USD": "1.00",
+            "AI_DAILY_REQUEST_CAP": "200",
+            "AI_PRICE_PER_1M_TOKENS_USD": "15.00",
             "AURA_MAIL_FROM": "AURA EHR <no-reply@aura.local>",
             "AURA_SMTP_HOST": "",
             "AURA_SMTP_PORT": "587",
@@ -174,6 +198,20 @@ def validate_config(config: dict) -> None:
             raise ConfigurationError("DEBUG cannot be enabled in assessment.")
         if config.get("AI_EXTERNAL_ENABLED"):
             raise ConfigurationError("External AI inference cannot be enabled in assessment.")
+        if config.get("AI_PROVIDER", "fake") != "fake":
+            raise ConfigurationError("Only the offline demonstration AI provider is allowed in assessment.")
+        if config.get("OPENAI_API_KEY"):
+            raise ConfigurationError("No external AI API key may be present in the assessment configuration.")
+    if config.get("AI_PROVIDER", "fake") not in ("fake", "openai"):
+        raise ConfigurationError("AI_PROVIDER must be 'fake' or 'openai'.")
+    try:
+        for name in ("AI_DAILY_BUDGET_USD", "AI_PRICE_PER_1M_TOKENS_USD"):
+            if float(config.get(name, "0")) < 0:
+                raise ValueError
+        if int(config.get("AI_DAILY_REQUEST_CAP", "0")) < 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ConfigurationError("AI budget settings must be non-negative numbers.") from None
     for name in ("AURA_KEY_DIR", "AURA_CHECKPOINT_DIR", "AURA_DB_PATH", "AURA_UPLOAD_DIR"):
         if not config.get(name):
             raise ConfigurationError(f"{name} is not configured.")

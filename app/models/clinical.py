@@ -94,3 +94,34 @@ class RecordVersion(db.Model):
     prev_mac = db.Column(db.String(64), nullable=False)
     created_at = db.Column(db.String(27), nullable=False)
     __table_args__ = (UniqueConstraint('record_type', 'record_public_id', 'version_no'),)
+
+
+class AIDraft(db.Model):
+    """A physician-reviewed AI documentation draft. Content, ownership, sources, provider and
+    status are signed versions in ``record_versions`` (record_type ``ai_draft``); this row's
+    status and expiry must equal the latest signed version. A draft is never a clinical record:
+    approval creates an ordinary signed clinical note through records.py."""
+    __tablename__ = 'ai_drafts'
+    id = db.Column(db.Integer, primary_key=True)
+    public_id = db.Column(db.String(36), nullable=False, unique=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patients.id', ondelete='RESTRICT'), nullable=False, index=True)
+    status = db.Column(db.String(16), nullable=False)
+    expires_at = db.Column(db.String(27), nullable=False)
+    current_version_no = db.Column(db.Integer, nullable=False)
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','approved','rejected')", name='ck_ai_draft_status'),
+        CheckConstraint('current_version_no >= 1', name='ck_ai_draft_version'),
+    )
+
+
+class AIBudget(db.Model):
+    """Unsigned operational counters for external inference (one row per UTC day).
+    Written only by services/ai/budget.py through maintenance_write with conditional updates."""
+    __tablename__ = 'ai_budget'
+    day = db.Column(db.String(10), primary_key=True)
+    requests = db.Column(db.Integer, nullable=False, default=0)
+    reserved_micro_usd = db.Column(db.Integer, nullable=False, default=0)
+    spent_micro_usd = db.Column(db.Integer, nullable=False, default=0)
+    __table_args__ = (
+        CheckConstraint('requests >= 0 AND reserved_micro_usd >= 0 AND spent_micro_usd >= 0', name='ck_ai_budget'),
+    )
