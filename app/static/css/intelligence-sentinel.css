@@ -1,0 +1,216 @@
+/* =========================================================================
+   AURA Intelligence + Sentinel — page-scoped styles (ui/intelligence-sentinel).
+   Loaded only by those pages. Every class is prefixed "ais-"; only the shared
+   design tokens from aura.css are used. No inline styles (CSP style-src 'self').
+   ========================================================================= */
+
+/* ---------- Status pills (icon + text, colour never the only signal) ----------
+   This file loads before aura.css (via the vendor_css block), so pill rules use
+   ".aura-pill.ais-*" to win over the shared ".aura-pill" defaults. */
+.aura-pill.ais-pill { gap: .3125rem; padding: .125rem .5rem .125rem .375rem; }
+.ais-pill .ais-pill-icon { width: .875rem; height: .875rem; }
+.aura-pill.ais-pill-verified, .aura-pill.ais-pill-approved { background: var(--aura-accent-soft); color: var(--aura-accent-soft-fg); border-color: transparent; }
+.aura-pill.ais-pill-failed, .aura-pill.ais-pill-lockdown { background: var(--aura-danger-soft); color: var(--aura-danger-soft-fg); border-color: transparent; }
+.aura-pill.ais-pill-stale { background: var(--aura-warning-soft); color: var(--aura-warning-soft-fg); border-color: transparent; }
+.aura-pill.ais-pill-pending, .aura-pill.ais-pill-info { background: var(--aura-info-soft); color: var(--aura-info-soft-fg); border-color: transparent; }
+.aura-pill.ais-pill-unknown, .aura-pill.ais-pill-expired, .aura-pill.ais-pill-rejected { background: var(--aura-surface-muted); color: var(--aura-text-secondary); border-color: var(--aura-border); }
+
+/* ---------- Generic helpers ---------- */
+.ais-stack { display: grid; gap: 1rem; }
+.ais-card-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.ais-card-head > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.ais-assistant .ais-card-head > div:first-child { flex-basis: auto; }
+.ais-head-pills { display: flex; gap: .375rem; flex-wrap: wrap; }
+.ais-muted-note { color: var(--aura-text-muted); font-size: .75rem; margin: 0; }
+.ais-note-icon { display: inline-flex; align-items: center; gap: .375rem; }
+.ais-body-text { font-size: .8125rem; color: var(--aura-text-secondary); }
+.ais-main { min-width: 0; }
+
+/* ---------- Policy strip ---------- */
+.ais-policy {
+  display: grid; grid-template-columns: 1fr; gap: 0; margin-bottom: 1.5rem;
+  background: var(--aura-surface); border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-lg); box-shadow: var(--aura-shadow-sm);
+}
+.ais-policy-item { display: flex; align-items: center; gap: .75rem; padding: .875rem 1.125rem; min-width: 0; }
+.ais-policy-item + .ais-policy-item { border-top: 1px solid var(--aura-border); }
+.ais-policy-item > .aura-pill { margin-left: auto; }
+@media (min-width: 768px) {
+  .ais-policy { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ais-policy-item + .ais-policy-item { border-top: 0; border-left: 1px solid var(--aura-border); }
+  .ais-policy-item { flex-wrap: wrap; }
+  .ais-policy-item > .aura-pill { margin-left: 2.75rem; }
+}
+@media (min-width: 1400px) {
+  .ais-policy-item { flex-wrap: nowrap; }
+  .ais-policy-item > .aura-pill { margin-left: auto; }
+}
+.ais-policy-icon {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--aura-radius);
+  background: var(--aura-surface-muted); border: 1px solid var(--aura-border); color: var(--aura-text-secondary);
+}
+.ais-policy-copy { min-width: 0; }
+.ais-policy-label { font-size: .75rem; color: var(--aura-text-muted); }
+.ais-policy-value { font-size: .8125rem; font-weight: 500; color: var(--aura-text); }
+
+/* ---------- Tabs ---------- */
+.ais-tabs { margin-bottom: 1rem; }
+.ais-tabs .nav-link { display: inline-flex; align-items: center; gap: .375rem; }
+.ais-tab-content > .tab-pane:focus-visible { outline: none; box-shadow: var(--aura-ring); border-radius: var(--aura-radius-lg); }
+
+/* ---------- Specimen wrapper (visibly labelled fictional layout) ---------- */
+.ais-specimen {
+  border: 1px dashed var(--aura-border-strong); border-radius: var(--aura-radius);
+  padding: .75rem 1rem 1rem; background: color-mix(in srgb, var(--aura-surface-muted) 45%, transparent);
+}
+/* The label must always be fully readable: it wraps, never truncates. */
+.ais-specimen-tag {
+  display: flex; align-items: flex-start; gap: .375rem; margin-bottom: .75rem;
+  font-size: .6875rem; font-weight: 500; letter-spacing: .02em; color: var(--aura-warning-soft-fg);
+}
+.ais-specimen-tag .aura-icon { margin-top: .05rem; }
+
+/* ---------- Draft review: columns follow the card width, not the viewport ---------- */
+.ais-review { container-type: inline-size; }
+.ais-review-grid { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 720px) {
+  .ais-review-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+
+/* ---------- Metadata list ---------- */
+.ais-meta { margin: 0; display: grid; gap: .5rem; }
+.ais-meta-row { display: flex; justify-content: space-between; gap: 1rem; font-size: .8125rem; min-width: 0; }
+.ais-meta dt { font-weight: 400; color: var(--aura-text-muted); flex: none; }
+.ais-meta dd { margin: 0; color: var(--aura-text); font-weight: 500; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.ais-meta-grid { grid-template-columns: 1fr; }
+@media (min-width: 576px) {
+  .ais-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .ais-meta-grid .ais-meta-row { flex-direction: column; gap: .125rem; }
+  .ais-meta-grid dd { text-align: left; }
+}
+
+/* ---------- Briefing ---------- */
+.ais-brief { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.ais-brief-item {
+  padding: .75rem .875rem; border-radius: var(--aura-radius); background: var(--aura-surface);
+  border: 1px solid var(--aura-border); border-left: 3px solid var(--aura-accent);
+}
+.ais-brief-item.is-unsupported { border-left-color: var(--aura-warning); }
+.ais-brief-text { margin: 0 0 .5rem; font-size: .875rem; color: var(--aura-text); }
+.ais-cites { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; }
+.ais-cite {
+  display: inline-flex; align-items: center; gap: .3125rem; max-width: 100%;
+  padding: .125rem .5rem; border-radius: var(--aura-radius-sm); font-size: .75rem;
+  border: 1px solid var(--aura-border); background: var(--aura-surface-muted); color: var(--aura-text-secondary);
+}
+.ais-cite .aura-icon { color: var(--aura-text-muted); }
+.ais-cite-ver { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--aura-text-muted); }
+.ais-cite.is-flagged { border-style: dashed; border-color: var(--aura-warning); }
+.ais-truncation { display: flex; gap: .375rem; align-items: flex-start; margin: .75rem 0 0; font-size: .75rem; color: var(--aura-text-muted); }
+.ais-truncation .aura-icon { margin-top: .1rem; }
+
+/* ---------- Draft review ---------- */
+.ais-draft { min-height: 12rem; resize: vertical; line-height: 1.6; }
+.ais-sign-note { display: flex; gap: .5rem; align-items: flex-start; margin: .75rem 0 0; font-size: .75rem; color: var(--aura-text-muted); }
+.ais-sign-note .aura-icon { color: var(--aura-accent); margin-top: .1rem; }
+.ais-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.ais-sources li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ais-source-state { font-size: .75rem; color: var(--aura-text-muted); }
+.card-footer.ais-actions { background: transparent; border-top: 1px solid var(--aura-border); padding: .875rem 1.25rem; }
+.ais-actions { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.ais-actions-buttons { display: flex; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
+
+/* ---------- Process steps ---------- */
+.ais-steps { list-style: none; counter-reset: ais-step; margin: 0; padding: 0; display: grid; gap: .875rem; }
+.ais-steps li { counter-increment: ais-step; display: grid; grid-template-columns: 1.75rem 1fr; column-gap: .75rem; }
+.ais-steps li::before {
+  content: counter(ais-step); grid-row: span 2; display: grid; place-items: center;
+  width: 1.75rem; height: 1.75rem; border-radius: 50%; font-size: .75rem; font-weight: 600;
+  background: var(--aura-accent-soft); color: var(--aura-accent-soft-fg);
+}
+.ais-step-title { font-size: .8125rem; font-weight: 600; color: var(--aura-text); }
+.ais-step-text { font-size: .8125rem; color: var(--aura-text-muted); }
+
+/* ---------- Legend ---------- */
+.ais-legend { list-style: none; margin: 0; padding: 0; }
+.ais-legend li {
+  display: grid; grid-template-columns: 1fr; gap: .375rem; padding: .75rem 1.25rem;
+  font-size: .8125rem; color: var(--aura-text-secondary);
+}
+.ais-legend li + li { border-top: 1px solid var(--aura-border); }
+.ais-legend li > .aura-pill { justify-self: start; }
+@media (min-width: 576px) {
+  .ais-legend li { grid-template-columns: 11rem 1fr; align-items: center; gap: 1rem; }
+}
+
+/* ---------- State galleries ---------- */
+.ais-state-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .ais-state-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ais-state { overflow: hidden; }
+.ais-state-head { padding: .875rem 1rem; border-bottom: 1px solid var(--aura-border); }
+.ais-state-title { font-size: .8125rem; font-weight: 600; margin: 0; }
+.ais-state-desc { font-size: .75rem; color: var(--aura-text-muted); margin: .125rem 0 0; }
+.ais-state-body { padding: 1rem; }
+.ais-state-body .aura-empty { padding: 1rem .5rem; }
+.ais-state-body .aura-skeleton-row { padding-inline: 0; }
+.ais-state-body .aura-skeleton-row:first-of-type { border-top: 0; }
+
+/* ---------- Assistant sidebar ---------- */
+.ais-context {
+  display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem;
+  border: 1px solid var(--aura-border); border-radius: var(--aura-radius); background: var(--aura-surface-muted);
+}
+.ais-guardrails { list-style: none; margin: 0; padding: .875rem 0 0; border-top: 1px solid var(--aura-border); display: grid; gap: .5rem; }
+.ais-guardrails li { display: flex; gap: .5rem; align-items: flex-start; font-size: .75rem; color: var(--aura-text-muted); }
+.ais-guardrails .aura-icon { flex: none; margin-top: .1rem; color: var(--aura-text-secondary); }
+@media (max-width: 1199.98px) { .ais-assistant { margin-top: .5rem; } }
+
+/* ---------- Sentinel: integrity status ---------- */
+.ais-integrity { display: grid; gap: 1.25rem; padding: 1.25rem; grid-template-columns: 1fr; margin-bottom: .5rem; }
+@media (min-width: 992px) { .ais-integrity { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; } }
+.ais-integrity-main { display: flex; gap: 1rem; align-items: flex-start; }
+.ais-integrity-icon {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--aura-radius-lg);
+  background: var(--aura-surface-muted); border: 1px solid var(--aura-border); color: var(--aura-text-muted);
+}
+.ais-integrity-top { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; }
+.ais-integrity-title { font-size: 1rem; margin: 0; }
+.ais-integrity-text { margin: .375rem 0 0; font-size: .8125rem; color: var(--aura-text-muted); max-width: 60ch; }
+.ais-integrity-meta { padding: .875rem 1rem; border-radius: var(--aura-radius); background: var(--aura-surface-muted); }
+
+/* ---------- Sentinel: audit toolbar + table ---------- */
+.ais-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .875rem 1.25rem; border-bottom: 1px solid var(--aura-border); }
+.ais-toolbar-field { position: relative; min-width: 0; flex: 1 1 10rem; }
+.ais-toolbar-search { flex: 2 1 14rem; }
+.ais-toolbar-search .form-control { padding-left: 2rem; }
+.ais-input-icon { position: absolute; left: .625rem; top: 50%; transform: translateY(-50%); color: var(--aura-text-muted); pointer-events: none; }
+.ais-toolbar .ais-muted-note { flex-basis: 100%; }
+.ais-table-wrap { overflow-x: auto; overflow-y: hidden; position: relative; }
+.ais-table th { white-space: nowrap; }
+
+/* ---------- Sentinel: version timeline ---------- */
+.ais-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.ais-tl-item { position: relative; display: grid; grid-template-columns: 1.5rem 1fr; gap: .75rem; padding-bottom: 1.25rem; }
+.ais-tl-item:last-child { padding-bottom: 0; }
+.ais-tl-item::before {
+  content: ""; position: absolute; left: calc(.75rem - 1px); top: 1.25rem; bottom: 0; width: 2px; background: var(--aura-border-strong);
+}
+.ais-tl-item:last-child::before { display: none; }
+.ais-tl-dot {
+  width: .875rem; height: .875rem; margin: .3125rem auto 0; border-radius: 50%;
+  border: 2px solid var(--aura-accent); background: var(--aura-surface);
+}
+.ais-tl-item.is-tombstone .ais-tl-dot { border-color: var(--aura-text-muted); border-style: dashed; }
+.ais-tl-body { min-width: 0; display: grid; gap: .25rem; }
+.ais-tl-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.ais-tl-ver { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .75rem; font-weight: 600; color: var(--aura-text); }
+.ais-tl-action { font-size: .8125rem; font-weight: 500; color: var(--aura-text); }
+.ais-tl-meta { font-size: .75rem; color: var(--aura-text-muted); display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
+
+/* ---------- Code sample ---------- */
+.ais-code {
+  margin: 0; padding: .75rem .875rem; border-radius: var(--aura-radius); overflow-x: auto;
+  background: var(--aura-surface-muted); border: 1px solid var(--aura-border);
+  font-size: .75rem; line-height: 1.6; color: var(--aura-text);
+}
+.ais-code code { color: inherit; background: transparent; padding: 0; }
