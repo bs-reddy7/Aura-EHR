@@ -36,6 +36,9 @@ def is_public_endpoint(endpoint: str, dev_preview_enabled: bool) -> bool:
 
 def _is_authenticated() -> bool:
     # Authentication is implemented in Milestone 2. Until then nobody is authenticated.
+    # M2 must treat a session as authenticated only if the user's signed account status
+    # passes app.security.doctor_verification.can_sign_in (verified, active doctors only),
+    # re-checked on every request so a suspension takes effect immediately.
     return False
 
 

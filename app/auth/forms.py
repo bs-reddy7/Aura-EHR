@@ -5,10 +5,24 @@ Milestone 1 renders these forms only; submission handling arrives in Milestone 2
 
 from __future__ import annotations
 
+from flask import current_app
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, EmailField, PasswordField, SelectField, StringField
 from wtforms.fields.choices import SelectChoice
-from wtforms.validators import DataRequired, EqualTo, Length, Regexp
+from wtforms.validators import DataRequired, EqualTo, Length, Regexp, ValidationError as FormValidationError
+
+from ..security.doctor_verification import (
+    DEMO_AUTHORITY,
+    DEMO_AUTHORITY_LABEL,
+    DEMO_LICENCE_NUMBER,
+    LICENSING_AUTHORITIES,
+    validate_licence,
+)
+from ..security.validators import ValidationError
+
+LICENSING_CHOICES = [SelectChoice("", "Select a chamber")] + [
+    SelectChoice(key, label) for key, label in LICENSING_AUTHORITIES.items()
+]
 
 PASSWORD_MIN = 15
 PASSWORD_MAX = 256
@@ -55,6 +69,38 @@ class RegistrationForm(FlaskForm):
     synthetic_only = BooleanField(
         "I will only enter synthetic (fictional) patient data in AURA.", validators=[DataRequired()]
     )
+
+    # Professional verification: the account stays locked until an operator approves it
+    # (app/security/doctor_verification.py).
+    licence_authority = SelectField("Medical chamber", choices=LICENSING_CHOICES, validators=[DataRequired()])
+    licence_number = StringField(
+        "Licence number (LANR)",
+        validators=[DataRequired(), Length(max=40)],
+    )
+    licence_attestation = BooleanField(
+        "This is my own licence number. I understand AURA verifies my licence "
+        "before my account is activated.",
+        validators=[DataRequired()],
+    )
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        # The demo option exists only when the configuration allows it (never in assessment).
+        if self.demo_licence_enabled:
+            self.licence_authority.choices = LICENSING_CHOICES + [SelectChoice(DEMO_AUTHORITY, DEMO_AUTHORITY_LABEL)]
+
+    @property
+    def demo_licence_enabled(self) -> bool:
+        return bool(current_app.config.get("AURA_DEMO_LICENCE_ENABLED"))
+
+    demo_licence_number = DEMO_LICENCE_NUMBER
+
+    def validate_licence_number(self, field) -> None:
+        try:
+            claim = validate_licence(self.licence_authority.data, field.data, allow_demo=self.demo_licence_enabled)
+        except ValidationError as exc:
+            raise FormValidationError(str(exc)) from None
+        field.data = claim.number
 
 
 class ForgotPasswordForm(FlaskForm):

@@ -30,6 +30,9 @@ class BaseConfig:
     # Feature switches
     DEV_PREVIEW_ENABLED = False
     AI_EXTERNAL_ENABLED = False
+    # Accept the single fake demo licence (app/security/doctor_verification.py).
+    # Development only; the assessment configuration refuses to start with it on.
+    AURA_DEMO_LICENCE_ENABLED = False
 
     # Cookies (Flask's signed cookie only carries the CSRF secret; auth sessions are
     # server-side from Milestone 2).
@@ -79,6 +82,7 @@ class DevelopmentConfig(BaseConfig):
     ENV_NAME = "development"
     DEBUG = False  # the Werkzeug debugger is never used; Waitress serves all environments
     DEV_PREVIEW_ENABLED = True
+    AURA_DEMO_LICENCE_ENABLED = True
     TEMPLATES_AUTO_RELOAD = True
     SEND_FILE_MAX_AGE_DEFAULT = 0
 
@@ -138,6 +142,8 @@ def validate_config(config: dict) -> None:
             raise ConfigurationError("DEBUG cannot be enabled in assessment.")
         if config.get("AI_EXTERNAL_ENABLED"):
             raise ConfigurationError("External AI inference cannot be enabled in assessment.")
+        if config.get("AURA_DEMO_LICENCE_ENABLED"):
+            raise ConfigurationError("The demo licence cannot be enabled in assessment.")
     if not config.get("AURA_KEY_DIR"):
         raise ConfigurationError("AURA_KEY_DIR is not configured.")
     if not config.get("WTF_CSRF_ENABLED"):
