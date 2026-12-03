@@ -50,6 +50,13 @@ class BaseConfig:
     MAX_FORM_MEMORY_SIZE = 512 * 1024
     MAX_FORM_PARTS = 200
 
+    # Request guard (app/security/request_guard.py)
+    AURA_TRUSTED_HOSTS = ["127.0.0.1", "localhost", "::1"]
+    AURA_MAX_URL_LENGTH = 2048
+    AURA_MAX_FIELD_LENGTH = 20_000
+    AURA_RATE_LIMIT_PER_MINUTE = 300
+    AURA_RATE_LIMIT_WRITES_PER_MINUTE = 30
+
     TEMPLATES_AUTO_RELOAD = False
     SEND_FILE_MAX_AGE_DEFAULT = 3600
     JSON_SORT_KEYS = False
