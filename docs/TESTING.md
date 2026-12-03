@@ -43,6 +43,15 @@ Tests never read `.env`, never use real keys and never contact the network. Each
 
 Cross-doctor authorization sweep over `url_map` (all methods) · ownership tampering · clinical mass assignment · record tampering · **complete record deletion** · **replay of old record versions** · **image tampering** and upload failure · **stale and double AI draft approval** · **AI provider failure** (timeout, 5xx, invalid JSON, oversize, bad citations, budget exhausted, concurrent budget reservation) · AI eligibility (spy provider) · output escaping.
 
+## Milestone 3 suite (implemented)
+
+| File | Covers |
+|---|---|
+| `test_m3_patient_boundary.py` | patient creation, ownership, CSRF, editing and stale version rejection, tombstones and history, patient/version tampering, deletion reconciliation, replay, ownership tampering, mass assignment, escaping, transaction rollback, checkpoint failure, Unicode normalization, concurrent stale edits and fresh read snapshots |
+| `test_m3_clinical_entries.py` | create/read/edit/delete/history for all six types; signed payload bindings; typed vitals storage; 20 invalid-input cases plus service-level unknown-field/float/bool rejection; unknown type 404; mass assignment; escaping on all entry pages; academic form controls (text, number, checkbox, 4 radios, native date, Flatpickr, textarea); CSRF on create/edit/delete; authentication; cross-doctor and cross-patient nested access (GET + POST, audited); deleted-patient children; malformed IDs; stale edit/delete 409; field tampering, foreign-column injection, type tampering, movement between patients (same and other doctor), missing versions, complete deletion (live and after restart), replay of older signed state, tombstone resurrection, forged insert; commit, audit-append and checkpoint failures; no-session write refusal; concurrent stale edits; demo seeding (signed/audited, refusal to re-run, unconfirmed/unknown doctor, isolation, clean `verify`) |
+
+Not covered by automated tests: visual layout, keyboard-only navigation, screen readers. The cross-doctor `url_map` sweep with all methods (planned) is still limited to the existing GET sweep plus the explicit route tests above.
+
 ## Manual / browser verification (each milestone)
 
 Start the app, visit every page in light and dark mode at mobile and desktop widths, and confirm there are no console errors, no CSP violations (CSP spike page shows 0) and no external requests (network panel).

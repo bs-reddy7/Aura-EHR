@@ -1,0 +1,5 @@
+{% extends 'layouts/workspace.html' %}
+{% block title %}Delete patient{% endblock %}{% block page_title %}Delete patient{% endblock %}
+{% block content %}<h1>Delete {{ patient.full_name }}?</h1><p>The authenticated history will be retained.</p>
+<form method="post" action="{{ url_for('clinical.patient_delete', patient_id=patient.public_id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="expected_version_no" value="{{ patient.current_version_no }}"><button>Confirm deletion</button></form>{% endblock %}

@@ -14,7 +14,7 @@ Status legend: **[M1]/[M2]** implemented and tested in that milestone · **[Mn]*
 | Threat | Control | Status |
 |---|---|---|
 | Unauthenticated access | Deny-by-default guard with an explicit `PUBLIC_ENDPOINTS` allowlist; identity only from a valid server-side session | [M1]/[M2] |
-| Cross-doctor access (IDOR) | `services/access.py` chokepoint, owner filter in SQL, signed owner re-check, 404 for foreign or missing resources, UUID public IDs. In M2, session revocation is already scoped to the owning user (404 otherwise) | [M3] ([M2] for sessions) |
+| Cross-doctor access (IDOR) | `services/access.py` chokepoint, owner filter in SQL, signed owner re-check, 404 for foreign or missing resources, UUID public IDs. Entries are looked up only by `(owned patient id, entry public id)`, so another patient's entry ID under this patient's URL is 404. Denials are audited (`PATIENT_ACCESS_DENIED`, `ENTRY_ACCESS_DENIED`). Session revocation is scoped to the owning user | [M3] ([M2] for sessions) |
 | XSS | Jinja autoescape; `\|safe`/`Markup` banned (test-enforced); strict CSP with no inline script or style | [M1] |
 | CSRF | Flask-WTF on POST/PUT/PATCH/DELETE globally, no exemptions. Safe methods never perform user-requested business-state changes; incidental security verification, auditing and bounded session renewal on qualifying GETs are permitted. Logout, email confirmation, revocation and password changes are POST + CSRF | [M1]/[M2] |
 | Clickjacking | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | [M1] |
@@ -26,7 +26,7 @@ Status legend: **[M1]/[M2]** implemented and tested in that milestone · **[Mn]*
 | Token reuse or races | Confirmation (24 h) and reset (30 min) tokens: 256-bit, digest stored, single use, consumed under the writer lock **and** by a conditional `UPDATE … WHERE consumed_at IS NULL AND superseded_at IS NULL AND state_version=? AND row_mac=?` that must affect exactly 1 row, in the same transaction as the effect; new tokens supersede old ones; tokens bound to `credential_version`; max 3 per account per hour | [M2] |
 | Email link poisoning | Links built from the fixed `AURA_BASE_URL`, never the Host header | [M2] |
 | Open redirect | `next` must be a local path matching a GET route, not an auth endpoint, with no scheme, host, `//`, `\` or control characters | [M2] |
-| Mass assignment | Explicit WTForms field allowlists; services take individual typed values; identity, verification and version fields are server-set | [M2] |
+| Mass assignment | Explicit WTForms field allowlists; services take individual typed values; identity, verification and version fields are server-set. Clinical entries: the route reads only the registry fields of the entry type; `validate_entry` rejects any other key; `patient_id`, `entry_type`, `provenance`, `is_deleted`, `current_version_no` are server-set | [M2]/[M3] |
 | Malicious uploads | JPEG/PNG allowlist, 5 MB and pixel limits, Pillow verify + re-encode, random names, private store, nosniff | [M4] |
 | Information disclosure | Generic error pages; `no-store` caching; Server header `AURA`; tokens, passwords and raw usernames of failed logins never logged or audited (keyed pseudonyms instead) | [M1]/[M2] |
 | Supply chain | Pinned Python deps (`pip-audit`: no known vulnerabilities); vendored front-end assets with SHA-256 manifest (test-verified, byte-exact via `.gitattributes`) | [M1]/[M2] |
@@ -124,9 +124,24 @@ HMAC proves origin, not freshness. Freshness comes from reconciliation against t
 
 **Simultaneous rollback of the database and the checkpoint file is undetectable without keys.** An attacker who restores an older copy of *both* files (copied from the machine earlier) presents a fully consistent, validly signed older state. Mitigation: the operator runs `python -m app.cli checkpoint-digest` and keeps the printed digest **outside the machine** (paper, another device, a submitted report). `python -m app.cli verify --expect <digest>` then fails if that checkpoint is no longer in the chain. This limit is demonstrated by `tests/test_m2_integrity.py::test_whole_set_rollback_needs_external_digest`.
 
-### 3.7 Clinical records [M3–M4]
+### 3.7 Clinical records [M3; images M4]
 
-Signed record payloads with owner and patient, verify-before-disclose, quarantine, image manifests and upload consistency follow the same machinery (see `docs/DATABASE.md`).
+**Implemented for patients and the six clinical entry types.** One shared verifier (`records._verify_chain`) is used for both record types:
+
+1. **SQL scope first:** the patient is selected joined to the current doctor; an entry is selected by `(patient_id, public_id)` of that verified patient.
+2. **Chain:** every version must exist (count = `current_version_no`), be contiguous from 1, link `prev_mac` from the genesis value, carry the record key fingerprint and verify under `AURA-CLINICAL-VERSION-v1`.
+3. **Bindings in every version:** record type and ID, patient public ID, owner public ID, author (= owner) and, for entries, `entry_type`.
+4. **Current row = latest signed snapshot** (all typed fields, effective date, provenance, deletion state, patient and owner). Columns of other entry types must be NULL.
+5. **Freshness:** `(current_version_no, sha256(latest MAC))` must equal the latest authenticated audit state (in-memory, rebuilt from the verified chain and checkpoints).
+6. **Completeness:** each entry's patient association is also taken from authenticated audit events (`rt.entry_parents`). When a patient page is assembled, entries that the audit state assigns to this patient but that are absent are counted as missing.
+
+What this detects (all test-covered): field tampering, foreign-column injection, entry-type changes, movement to another patient (same or another doctor), forged inserts (copied versions), missing versions, complete row+version deletion, replay of an older validly signed state, and tombstone resurrection (flag flip, or flag flip plus removal of the tombstone version).
+
+Failure handling: the affected record is **withheld** (404 for direct access; on the patient page it is omitted and a "record incomplete" danger alert with the withheld count replaces any reassuring empty state), an `INTEGRITY_FAILURE` audit event is written once per object per process, and the record cannot be edited or deleted (nothing is re-signed). Startup and `python -m app.cli verify` report `clinical_integrity_failure` and `missing_row` findings. Patient tombstones hide all child entries.
+
+Writes: patient check → entry verification → expected-version check → validation → current row + signed version + audit event in one transaction → checkpoint. A failure before commit rolls everything back; a checkpoint failure after commit returns the uncertain-outcome 503 and enters lockdown.
+
+Limits: the threat boundary of §1 and §3.6 applies (key holders and simultaneous rollback of database and checkpoints). A withheld entry's section cannot be determined reliably once its type column may be forged, so the alert is shown at patient level. The demo seeder (`seed-demo`) writes without an HTTP session through an explicit operator context; the audit actor is the doctor and the provenance (`curated-demo-v1`) is in the signed payload. Medical image manifests remain M4.
 
 ## 4. Other residual risks
 

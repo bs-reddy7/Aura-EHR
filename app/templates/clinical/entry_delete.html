@@ -1,0 +1,17 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header %}
+{% from "clinical/_entry_macros.html" import entry_rows %}
+{% block title %}Delete {{ entry.spec.singular }}{% endblock %}{% block page_title %}Delete {{ entry.spec.singular }}{% endblock %}
+{% block content %}
+{{ page_header("Delete " ~ entry.spec.singular ~ "?", patient.full_name) }}
+<section class="card"><div class="card-body">
+  {{ entry_rows(entry.rows) }}
+  <p class="mt-3">The entry will no longer appear in the patient record. A signed deletion record is added; the authenticated history is retained.</p>
+  <form method="post" action="{{ url_for('clinical.entry_delete', patient_id=patient.public_id, entry_id=entry.public_id) }}" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="expected_version_no" value="{{ entry.current_version_no }}">
+    <button type="submit" class="btn btn-danger">Confirm deletion</button>
+    <a class="btn btn-outline" href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) }}">Cancel</a>
+  </form>
+</div></section>
+{% endblock %}

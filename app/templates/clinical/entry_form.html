@@ -1,0 +1,49 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, field, select_field, checkbox, alert %}
+{% set heading = ('Edit ' if entry else 'New ') ~ spec.singular %}
+{% block title %}{{ heading | capitalize }}{% endblock %}{% block page_title %}{{ heading | capitalize }}{% endblock %}
+{% block vendor_css %}{% if spec.date_widget == 'flatpickr' %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.css') }}">{% endif %}{% endblock %}
+{% block vendor_js %}{% if spec.date_widget == 'flatpickr' %}<script src="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if spec.date_widget == 'flatpickr' %}<script src="{{ url_for('static', filename='js/datepicker.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+{{ page_header(heading | capitalize, patient.full_name ~ " · born " ~ patient.date_of_birth, eyebrow=spec.label) }}
+<section class="card">
+  <div class="card-body">
+    {% for message in general_errors %}<div class="mb-3">{{ alert("danger", "Check the entry", message) }}</div>{% endfor %}
+    <form method="post" novalidate data-aura-entry-form="{{ spec.key }}">
+      {{ form.hidden_tag() }}
+      {% if spec.date_widget == 'flatpickr' %}
+        {{ field(form.effective_date, help="Choose a date (not in the future).", extra={"data-aura-datepicker": "", "data-max-date": today, "data-min-date": patient.date_of_birth, "autocomplete": "off", "placeholder": "YYYY-MM-DD"}) }}
+      {% else %}
+        {{ field(form.effective_date, type="date", extra={"max": today, "min": patient.date_of_birth}) }}
+      {% endif %}
+      {% for f in spec.fields %}
+        {% set wf = form[f.name] %}
+        {% if f.kind == 'bool' %}
+          {{ checkbox(wf) }}
+        {% elif f.kind == 'choice' and f.name in radio_fields %}
+          <fieldset class="aura-field" aria-describedby="{{ wf.id }}-error">
+            <legend class="form-label">{{ f.label }}</legend>
+            {% for option in wf %}
+            <div class="form-check form-check-inline">{{ option(class_="form-check-input") }} {{ option.label(class_="form-check-label") }}</div>
+            {% endfor %}
+            {% if wf.errors %}<div class="invalid-feedback d-block" id="{{ wf.id }}-error">{{ wf.errors | join(" ") }}</div>{% endif %}
+          </fieldset>
+        {% elif f.kind == 'choice' %}
+          {{ select_field(wf) }}
+        {% elif f.kind == 'textarea' %}
+          {{ field(wf, extra={"rows": 6 if f.max_len > 2000 else 3, "maxlength": f.max_len}) }}
+        {% elif f.kind in ('int', 'decimal') %}
+          {{ field(wf, type="number", help=("Unit: " ~ f.unit) if f.unit else None, extra={"min": f.min_value, "max": f.max_value, "step": "1" if f.kind == 'int' else "0.1", "inputmode": "numeric" if f.kind == 'int' else "decimal"}) }}
+        {% else %}
+          {{ field(wf, extra={"maxlength": f.max_len}) }}
+        {% endif %}
+      {% endfor %}
+      <div class="d-flex gap-2 mt-3">
+        <button type="submit" class="btn btn-primary">Save {{ spec.singular }}</button>
+        <a class="btn btn-outline" href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) if entry else url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

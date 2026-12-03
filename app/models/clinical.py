@@ -1,0 +1,81 @@
+"""Clinical current rows and immutable authenticated record versions."""
+from sqlalchemy import CheckConstraint, UniqueConstraint
+from . import db
+
+ENTRY_TYPES = ('vital', 'medication', 'allergy', 'problem', 'encounter', 'note')
+
+
+class Patient(db.Model):
+    __tablename__ = 'patients'
+    id = db.Column(db.Integer, primary_key=True)
+    public_id = db.Column(db.String(36), nullable=False, unique=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='RESTRICT'), nullable=False, index=True)
+    full_name = db.Column(db.String(120), nullable=False)
+    date_of_birth = db.Column(db.String(10), nullable=False)
+    provenance = db.Column(db.String(32), nullable=False, default='user')
+    is_deleted = db.Column(db.Boolean, nullable=False, default=False)
+    current_version_no = db.Column(db.Integer, nullable=False)
+
+
+class ClinicalEntry(db.Model):
+    """One typed clinical entry. Only the columns of its ``entry_type`` may be non-null;
+    the field registry (services/entry_types.py) is the authoritative allowlist and every
+    column below is covered by the signed version payload."""
+    __tablename__ = 'clinical_entries'
+    id = db.Column(db.Integer, primary_key=True)
+    public_id = db.Column(db.String(36), nullable=False, unique=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patients.id', ondelete='RESTRICT'), nullable=False, index=True)
+    entry_type = db.Column(db.String(16), nullable=False)
+    effective_date = db.Column(db.String(10), nullable=False)
+    provenance = db.Column(db.String(32), nullable=False, default='user')
+    is_deleted = db.Column(db.Boolean, nullable=False, default=False)
+    current_version_no = db.Column(db.Integer, nullable=False)
+    # vital
+    systolic_bp = db.Column(db.Integer)
+    diastolic_bp = db.Column(db.Integer)
+    heart_rate = db.Column(db.Integer)
+    temperature_c = db.Column(db.String(5))
+    weight_kg = db.Column(db.String(6))
+    height_cm = db.Column(db.String(6))
+    oxygen_saturation = db.Column(db.Integer)
+    # medication
+    medication_name = db.Column(db.String(120))
+    dosage = db.Column(db.String(60))
+    frequency = db.Column(db.String(60))
+    medication_status = db.Column(db.String(16))
+    # allergy
+    substance = db.Column(db.String(120))
+    reaction = db.Column(db.String(200))
+    severity = db.Column(db.String(20))
+    allergy_active = db.Column(db.Boolean)
+    # problem (medical condition)
+    condition_name = db.Column(db.String(160))
+    condition_status = db.Column(db.String(16))
+    condition_notes = db.Column(db.Text)
+    # encounter
+    encounter_reason = db.Column(db.String(200))
+    observations = db.Column(db.Text)
+    documentation = db.Column(db.Text)
+    # note
+    note_title = db.Column(db.String(160))
+    note_body = db.Column(db.Text)
+
+    __table_args__ = (
+        CheckConstraint("entry_type IN ('vital','medication','allergy','problem','encounter','note')",
+                        name='ck_clinical_entry_type'),
+        CheckConstraint('current_version_no >= 1', name='ck_clinical_entry_version'),
+    )
+
+
+class RecordVersion(db.Model):
+    __tablename__ = 'record_versions'
+    id = db.Column(db.Integer, primary_key=True)
+    record_type = db.Column(db.String(20), nullable=False)
+    record_public_id = db.Column(db.String(36), nullable=False)
+    version_no = db.Column(db.Integer, nullable=False)
+    payload = db.Column(db.Text, nullable=False)
+    mac = db.Column(db.String(64), nullable=False)
+    key_id = db.Column(db.String(16), nullable=False)
+    prev_mac = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.String(27), nullable=False)
+    __table_args__ = (UniqueConstraint('record_type', 'record_public_id', 'version_no'),)

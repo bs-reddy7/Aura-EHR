@@ -1,0 +1,3 @@
+{% extends 'layouts/workspace.html' %}
+{% block title %}Patient history{% endblock %}{% block page_title %}Patient history{% endblock %}
+{% block content %}<h1>Patient history</h1><ul>{% for item in history %}<li>Version {{ item.version_no }} — {{ item.created_at }} — {{ item.action }}: {{ item.data.full_name }}, {{ item.data.date_of_birth }}{% if item.data.is_deleted %} (deleted){% endif %}</li>{% endfor %}</ul>{% endblock %}

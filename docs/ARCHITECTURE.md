@@ -6,10 +6,11 @@
 Browser ──HTTP (127.0.0.1)──► Waitress (1 process, 8 threads) ──► Flask app (create_app)
   before_request: CSRF (Flask-WTF, global) · integrity freshness check · server-side session load
                   · deny-by-default guard
-  blueprints: public · auth · account · clinical (dashboard) · dev_preview (development only)
+  blueprints: public · auth · account · clinical (dashboard, patients, clinical entries) · dev_preview (development only)
               · intelligence / sentinel (later)
   services:   transactions (single audited write path) · audit · checkpoints · verification
-              · auth_state · accounts · mail · integrity (canonical + HMAC) · (M3) access, records
+              · auth_state · accounts · mail · integrity (canonical + HMAC) · access (owner-scoped reads)
+              · records (signed clinical writes + verification) · entry_types (typed registry) · demo_seed
   after_request: session cookie · security headers + CSP
 Storage: SQLite (AURA_DB_PATH) · AURA_KEY_DIR (4 keys) · AURA_CHECKPOINT_DIR (checkpoints, locks,
          recovery/) · instance/mail_outbox (private) · (M4) instance/uploads
@@ -23,7 +24,7 @@ app/
   __init__.py              create_app(env, overrides, mode=serve|init|verify)
   config.py                DevelopmentConfig · TestingConfig · AssessmentConfig (default)
   extensions.py            csrf
-  cli.py                   python -m app.cli init-keys | init-db | verify [--expect] | checkpoint-digest
+  cli.py                   python -m app.cli init-keys | init-db | verify [--expect] | checkpoint-digest | seed-demo
   errors.py                generic error pages (400/401/404/405/413/429/500/503)
   models/                  audit.py (installation_meta, audit_events) · auth.py (users, user_sessions, auth_tokens)
   security/                keys · headers · access_policy · sessions · passwords · tokens · ratelimit · redirects
@@ -82,6 +83,19 @@ Configuration comes from environment variables (`.env` is loaded by `run.py` and
   6. One checkpoint line per event (fsync).
   7. Update the in-memory expected state.
 - Expensive Argon2 work happens **outside** the lock; inside, `state_version` is re-checked to reject concurrent changes.
+
+## Clinical entries (M3)
+
+Generic typed design: one `clinical_entries` table, one field registry (`services/entry_types.py`) and one set of routes/services/templates for all six types.
+
+```
+route (clinical/__init__.py)        form class generated per type from the registry (CSRF + binding only)
+  → access.owned_patient / owned_entry / patient_record   (reads: owner-scoped SQL → verify → plain copies)
+  → records.create_entry / change_entry                   (writes: audited_write → verify → validate → sign → audit)
+      → entry_types.validate_entry                         (authoritative server-side validation)
+```
+
+Reads hold the writer lock while verifying so the in-memory expected state and the SQLite snapshot agree. Values passed to templates are copies because reporting an integrity failure rolls back the session. `IntegrityRuntime.entry_parents` (entry → patient, from authenticated audit events) supports detection of entries deleted wholesale.
 
 ## Deployment
 

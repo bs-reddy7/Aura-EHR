@@ -26,7 +26,10 @@ from . import tokens
 COOKIE = "aura_sid"
 # Only interactive document routes may extend the idle deadline. New endpoints are
 # excluded until explicitly reviewed; the fetch mode further excludes browser polling.
-RENEWAL_ENDPOINTS = frozenset({"clinical.dashboard", "account.profile", "account.change_password", "account.sessions"})
+RENEWAL_ENDPOINTS = frozenset({"clinical.dashboard", "account.profile", "account.change_password", "account.sessions",
+    "clinical.patients", "clinical.patient_create", "clinical.patient_detail", "clinical.patient_edit", "clinical.patient_history",
+    "clinical.patient_delete_confirmation", "clinical.entry_create", "clinical.entry_detail", "clinical.entry_edit",
+    "clinical.entry_delete_confirmation", "clinical.entry_history"})
 
 
 class _RenewalNotNeeded(Exception):

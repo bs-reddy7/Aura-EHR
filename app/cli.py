@@ -4,6 +4,7 @@
     python -m app.cli init-db              create the database + checkpoint file (new installation only)
     python -m app.cli verify [--expect D]  read-only integrity verification; exit 1 on fatal findings
     python -m app.cli checkpoint-digest    print the latest checkpoint digest to retain OUTSIDE this machine
+    python -m app.cli seed-demo --username U   add the fictional demo patients to a confirmed doctor's account
 """
 
 from __future__ import annotations
@@ -113,6 +114,34 @@ def cmd_checkpoint_digest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_demo(args: argparse.Namespace) -> int:
+    try:
+        app = _app("serve", args.env, args.overrides)
+    except (ConfigurationError, KeyConfigurationError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    from .services.demo_seed import SeedError, seed_demo
+    from .services.transactions import IntegrityLockdown
+
+    rt = app.extensions["aura_integrity"]
+    if rt.lockdown_reason:
+        print(f"ERROR: integrity lockdown ({rt.lockdown_reason}); run verify first.", file=sys.stderr)
+        return 1
+    with app.app_context():
+        try:
+            counts = seed_demo(args.username)
+        except SeedError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        except IntegrityLockdown as exc:
+            print(f"ERROR: writes refused ({exc}). Run python -m app.cli verify.", file=sys.stderr)
+            return 1
+    print(f"Seeded {counts['patients']} fictional patients, {counts['entries']} clinical entries "
+          f"and {counts['updates']} demonstration revisions (provenance curated-demo-v1).")
+    print("All writes were signed, audited and checkpointed.")
+    return 0
+
+
 def main(argv: list[str] | None = None, *, env: str | None = None, overrides: dict | None = None) -> int:
     _load_dotenv()
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="AURA operator CLI")
@@ -122,6 +151,8 @@ def main(argv: list[str] | None = None, *, env: str | None = None, overrides: di
     verify = sub.add_parser("verify", help="Read-only integrity verification")
     verify.add_argument("--expect", help="a checkpoint digest retained outside this machine")
     sub.add_parser("checkpoint-digest", help="Print the latest checkpoint digest")
+    seed = sub.add_parser("seed-demo", help="Add fictional demonstration patients to a confirmed doctor's account")
+    seed.add_argument("--username", required=True, help="username of an existing, confirmed doctor")
     args = parser.parse_args(argv)
     args.env, args.overrides = env, overrides
     handlers = {
@@ -129,6 +160,7 @@ def main(argv: list[str] | None = None, *, env: str | None = None, overrides: di
         "init-db": cmd_init_db,
         "verify": cmd_verify,
         "checkpoint-digest": cmd_checkpoint_digest,
+        "seed-demo": cmd_seed_demo,
     }
     return handlers[args.command](args)
 

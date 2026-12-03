@@ -7,7 +7,7 @@
 {% block sidebar_nav %}
 <div class="aura-nav-label">Workspace</div>
 {{ nav_item("Overview", "layout-dashboard", url_for("clinical.dashboard"), active=(request.endpoint == "clinical.dashboard")) }}
-{{ nav_item("Patients", "users", unavailable_note="M3") }}
+{{ nav_item("Patients", "users", url_for("clinical.patients"), active=(request.endpoint == "clinical.patients")) }}
 {{ nav_item("Clinical records", "file-text", unavailable_note="M3") }}
 <div class="aura-nav-label">AURA</div>
 {{ nav_item("AURA Intelligence", "sparkles", unavailable_note="M5") }}

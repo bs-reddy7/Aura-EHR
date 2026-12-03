@@ -1,0 +1,17 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, pill %}
+{% from "clinical/_entry_macros.html" import entry_rows %}
+{% block title %}{{ entry.spec.singular | capitalize }}{% endblock %}{% block page_title %}{{ entry.spec.singular | capitalize }}{% endblock %}
+{% block content %}
+{% call page_header(entry.title, patient.full_name ~ " · version " ~ entry.current_version_no, eyebrow=entry.spec.label) %}
+  <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Back to patient</a>
+  <a class="btn btn-outline" href="{{ url_for('clinical.entry_history', patient_id=patient.public_id, entry_id=entry.public_id) }}">History</a>
+  <a class="btn btn-outline" href="{{ url_for('clinical.entry_delete_confirmation', patient_id=patient.public_id, entry_id=entry.public_id) }}">Delete</a>
+  <a class="btn btn-primary" href="{{ url_for('clinical.entry_edit', patient_id=patient.public_id, entry_id=entry.public_id) }}">Edit</a>
+{% endcall %}
+<section class="card"><div class="card-body">
+  {% if entry.provenance != 'user' %}<p>{{ pill("Synthetic demonstration record", "neutral") }}</p>{% endif %}
+  {{ entry_rows(entry.rows) }}
+  <p class="small text-muted mt-3 mb-0">Integrity verified: authenticated version {{ entry.current_version_no }}, bound to this patient and to your account.</p>
+</div></section>
+{% endblock %}

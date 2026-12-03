@@ -16,6 +16,7 @@ MESSAGES = {
     403: ("Access denied", "You do not have access to this resource."),
     404: ("Page not found", "The page you requested does not exist or is not available to you."),
     405: ("Method not allowed", "This action is not supported for this page."),
+    409: ("Record changed", "This record changed while you were editing. Reload it and review the latest version before trying again."),
     413: ("Request too large", "The submitted data exceeds the allowed size."),
     429: ("Too many requests", "Too many attempts. Please wait a minute before trying again."),
     500: ("Something went wrong", "An unexpected error occurred. No details are shown for security reasons."),

@@ -7,12 +7,36 @@ Presentation **7 Dec 2026**. Final submission **18 Dec 2026**. Update this file 
 | Milestone | Scope | Status |
 |---|---|---|
 | M1 | Docs, Flask foundation, secure baseline, Tabler + AURA design system, public pages, auth interfaces, dev preview, CSP spike, smoke tests | ✅ Approved, committed `083581b` (3 Dec) |
-| M2 | Database foundation, registration, email confirmation (outbox/SMTP), login/logout, server-side sessions, password reset/change, profile, atomic tokens, auth-state integrity, shared audit chain + checkpoints + verification, `init-db`/`verify`/`checkpoint-digest` CLI | ✅ **Complete, awaiting review, not committed** (3 Dec) |
-| M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ⏳ |
+| M2 | Database foundation, registration, email confirmation (outbox/SMTP), login/logout, server-side sessions, password reset/change, profile, atomic tokens, auth-state integrity, shared audit chain + checkpoints + verification, `init-db`/`verify`/`checkpoint-digest` CLI | ✅ Approved and committed `e27915d` |
+| M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ✅ Implemented 3 Dec (uncommitted); awaiting project-lead acceptance |
 | M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ⏳ |
 | M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, timeline, trend charts, completeness checks | ⏳ |
 | P2 | Command palette, version comparison, MFA, refinements | ⏳ |
 | — | SUS evaluation (external, 6 Dec) | ⏳ |
+
+## Milestone 3 — actual results (3 Dec 2026)
+
+Patient slice by Codex (preserved), clinical entries, seeding and the M3 suite completed in this session. Schema version **4** (adds `clinical_entries`); a separate fresh installation is required, no migration.
+
+### Done
+- [x] Patient CRUD, search, tombstones, history, 409 on stale edits (Codex slice, unchanged behaviour; its verifier was generalized into the shared `records._verify_chain`).
+- [x] `clinical_entries` with typed columns for six types (vital, medication, allergy, problem/"medical condition", encounter, note) and one registry (`services/entry_types.py`) that drives forms, validation, signing and display.
+- [x] Create, read, edit, delete (signed tombstone) and authenticated version history for every type; optimistic concurrency (409).
+- [x] Integrity: versions bind record ID, entry type, patient, owner, author, version, previous MAC, timestamp, action, deletion state, provenance and validated fields; verified before disclosure and before modification; startup/`verify` reconciliation; read-time detection of wholesale entry deletion via authenticated patient association; withheld entries shown as an explicit "record incomplete" alert.
+- [x] Academic form controls (A10): text (medication name etc.), number (vitals), checkbox (allergy active), radio (allergy severity), native date (all types except encounters), Flatpickr (encounter date), textarea (encounter documentation, clinical notes, condition notes). Server-side validation and CSRF on all.
+- [x] Functional templates (patient sections, entry form/detail/delete/history, error states); FRONTEND_CONTRACT.md updated.
+- [x] `python -m app.cli seed-demo --username U`: 5 fictional patients, 28 entries, 2 revisions, all through the signed write services; refuses re-run and unconfirmed accounts; never deletes.
+- [x] Tests: **438 passed** (372 pre-existing + 66 new in `test_m3_clinical_entries.py`), application coverage **92%**.
+- [x] Browser smoke test (gstack headless Chromium, Waitress, development config, throwaway installation): register → outbox confirm → login → seed via CLI while the server runs (picked up by re-verification) → patient page with six sections → encounter with Flatpickr (calendar opens, picks today) → markup in text shown escaped → allergy create with radio + checkbox, validation errors shown (400), edit → 2 versions, delete → 404 + 3-version history → raw DB tampering shows the withheld alert and hides the allergy. No console errors apart from the intentional 400/404 responses.
+
+### Deviations / decisions for review
+- **Schema bumped 3 → 4** (fail-closed on schema-3 installations; no migration).
+- **Withheld entries are reported at patient level**, not per section: once columns may be forged the section is not trustworthy. Empty sections say "No verified …" while anything is withheld.
+- **`IntegrityRuntime.entry_parents`** was added to the M2 runtime (built from authenticated audit events, updated after commit) to detect complete entry deletion at read time.
+- **Seeder operator context:** writes outside an HTTP request are allowed only inside `records.operator_seed_context()` (CLI), for a verified and confirmed doctor. The audit actor is the doctor; provenance `curated-demo-v1` is in the signed payload.
+- **Checkbox raw-value validation:** WTForms coerces any checkbox value to true; the raw value is validated instead (found by a test).
+- **Deleted patients:** entries are not individually tombstoned; they become unreachable through the deleted patient.
+- Not done (out of M3 scope or deferred): images (M4), Sentinel view (M4), `integrity_incidents` table (incidents are audit events), all-method `url_map` authorization sweep (planned P0 suite, M4), AI eligibility (M5), keyboard/screen-reader and dark-mode visual checks of the new pages.
 
 **Deferral ladder if P0 slips** (apply in order; never cut security controls of shipped features):
 1. Drop P2.

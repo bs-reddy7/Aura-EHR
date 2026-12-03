@@ -7,7 +7,7 @@ Every connection sets:
 - The driver's implicit transactions are disabled; SQLAlchemy emits an explicit `BEGIN`.
 - All writes are serialized by the writer lock.
 
-**Initialization is explicit** (`python -m app.cli init-db`) and refuses to run if a database or checkpoints already exist. The app refuses to start if the database is missing and never recreates it. `installation_meta.schema_version` must match the code (currently **2**).
+**Initialization is explicit** (`python -m app.cli init-db`) and refuses to run if a database or checkpoints already exist. The app refuses to start if the database is missing and never recreates it. `installation_meta.schema_version` must match the code (currently **4**); M2 and schema-3 installations require a separate fresh installation, with no automatic migration or overwrite.
 
 Conventions:
 - `id` is an internal integer primary key. `public_id` is a random UUIDv4 used in URLs and audit records.
@@ -25,15 +25,35 @@ Conventions:
 
 The signed payload for sessions and tokens includes the **owning user's public_id** (not the internal FK), so moving a row to another user breaks its MAC. See `docs/SECURITY.md` §3.3.
 
+## M3 tables (implemented, schema version 4)
+
+| Table | Columns | Constraints |
+|---|---|---|
+| `patients` | id, public_id (unique UUID), owner_id → users (RESTRICT), full_name, date_of_birth, provenance, is_deleted, current_version_no | index on owner_id |
+| `clinical_entries` | id, public_id (unique UUID), patient_id → patients (RESTRICT), entry_type, effective_date, provenance, is_deleted, current_version_no, plus typed nullable columns per type (below) | `entry_type` CHECK in the six types, `current_version_no >= 1`, index on patient_id |
+| `record_versions` | id, record_type (`patient` / `clinical_entry`), record_public_id, version_no, payload (canonical JSON), prev_mac, mac, key_id, created_at | unique (record_type, record_public_id, version_no); append-only triggers |
+
+Typed columns of `clinical_entries` (`effective_date` is the date shown in the "Date" column):
+
+| entry_type (UI label) | Date meaning | Columns |
+|---|---|---|
+| `vital` (Vital signs) | measured on | systolic_bp, diastolic_bp, heart_rate, oxygen_saturation (integers); temperature_c, weight_kg, height_cm (one-decimal strings; floats are never canonicalized) |
+| `medication` | start date | medication_name, dosage, frequency, medication_status (active/paused/stopped/completed) |
+| `allergy` | recorded on | substance, reaction, severity (mild/moderate/severe/life_threatening), allergy_active (bool) |
+| `problem` (Medical conditions) | diagnosis date | condition_name, condition_status (active/chronic/in_remission/resolved), condition_notes |
+| `encounter` | encounter date | encounter_reason, observations, documentation |
+| `note` (Clinical notes) | note date | note_title, note_body |
+
+The field registry `app/services/entry_types.py` is the single allowlist and validator. Columns of other types must be NULL; a populated foreign column fails verification. Validation: dates are ISO, not before 1900, not in the future and not before the patient's birth date; text is NFC-normalized without control characters and length-limited; numbers have explicit physiological ranges; vitals need at least one value and both or neither blood-pressure values, with systolic > diastolic.
+
+The signed version payload (`AURA-CLINICAL-VERSION-v1`, record key) contains record_type, record_public_id, schema_version, owner_public_id, patient_public_id, author_public_id, version_no, prev_mac, created_at, action, key_id, `entry_type` (entries) and `data`. For entries `data` = {entry_type, patient_public_id, owner_public_id, effective_date, provenance, is_deleted, fields{…}}.
+
 ## Planned tables
 
 | Table | Key columns | Milestone |
 |---|---|---|
-| `patients` | public_id, owner_id → users, allowlisted demographics, provenance (`user` / `curated-demo-v1`), is_deleted, current_version_no | M3 |
-| `clinical_entries` | public_id, patient_id, entry_type (vital, medication, allergy, problem, encounter, note), typed columns, effective_date, provenance, is_deleted, current_version_no | M3 |
 | `patient_images` | public_id, patient_id, stored_name, is_deleted, current_version_no (metadata lives in the signed manifest) | M4 |
-| `record_versions` **append-only** | record_type, record_public_id, version_no (unique per record), payload (canonical JSON), mac, key_id, prev_mac, created_at | M3 |
-| `integrity_incidents` | detected_at, scope, target, reason, detected_by (diagnostic only) | M3 |
+| `integrity_incidents` | detected_at, scope, target, reason, detected_by (diagnostic only); not implemented in M3, incidents are `INTEGRITY_FAILURE` audit events | M4 (Sentinel) |
 | `ai_drafts`, `ai_budget` | see `docs/AI.md` | M5 |
 
 ## Relationships
@@ -44,6 +64,6 @@ The signed payload for sessions and tokens includes the **owning user's public_i
 
 ## Integrity rules
 
-- **Delete** = a signed tombstone version (M3). The application never physically deletes clinical history or audit events.
+- **Delete** = a signed tombstone version. Deleting a patient hides all its entries (they are resolved only through a non-deleted patient); entry rows are not individually tombstoned. The application never physically deletes clinical history or audit events.
 - **State reconciliation:** every signed change appends an audit event with `(version_no, sha256(row_mac))`. The latest such event per object is the expected state.
-- **Optimistic concurrency:** clinical updates carry `expected_version_no` (M3). Account updates re-check `state_version` inside the writer lock.
+- **Optimistic concurrency:** clinical updates and deletes carry `expected_version_no`; a mismatch returns 409. Account updates re-check `state_version` inside the writer lock.

@@ -1,0 +1,9 @@
+{% extends 'layouts/workspace.html' %}
+{% block title %}Patients{% endblock %}{% block page_title %}Patients{% endblock %}
+{% block content %}
+<h1>Patients</h1><a href="{{ url_for('clinical.patient_create') }}">New patient</a>
+<form method="get"><label for="search">Search</label><input id="search" name="q" value="{{ search }}"><button>Search</button></form>
+<ul>{% for patient in patients %}<li><a href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">{{ patient.full_name }}</a></li>{% endfor %}</ul>
+{% if page > 1 %}<a href="{{ url_for('clinical.patients', q=search, page=page-1) }}">Previous</a>{% endif %}
+{% if has_next %}<a href="{{ url_for('clinical.patients', q=search, page=page+1) }}">Next</a>{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{#- Clinical entry display helpers. Values are plain strings; autoescaping stays on. -#}
+{% macro multiline(text) -%}
+{%- for line in text.split('\n') -%}{{ line }}{% if not loop.last %}<br>{% endif %}{%- endfor -%}
+{%- endmacro %}
+
+{% macro entry_rows(rows) -%}
+<dl class="aura-dl mb-0">
+  {% for label, value in rows %}<dt>{{ label }}</dt><dd>{{ multiline(value) }}</dd>{% endfor %}
+</dl>
+{%- endmacro %}

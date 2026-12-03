@@ -1,0 +1,6 @@
+{% extends 'layouts/workspace.html' %}
+{% block title %}{{ 'Edit patient' if is_edit else 'New patient' }}{% endblock %}{% block page_title %}{{ 'Edit patient' if is_edit else 'New patient' }}{% endblock %}
+{% block content %}<h1>{{ 'Edit patient' if is_edit else 'New patient' }}</h1><form method="post">{{ form.hidden_tag() }}
+{{ form.full_name.label }} {{ form.full_name() }} {% for error in form.full_name.errors %}<p>{{ error }}</p>{% endfor %}
+{{ form.date_of_birth.label }} {{ form.date_of_birth(type='date') }} {% for error in form.date_of_birth.errors %}<p>{{ error }}</p>{% endfor %}
+<button type="submit">Save</button></form>{% endblock %}

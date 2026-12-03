@@ -7,7 +7,9 @@ University Health Informatics project: a locally hosted, security-first, AI-assi
 - **AURA Sentinel:** audit and integrity
 
 > **Synthetic data only.** Never enter real patient information.
-> **Status:** Milestone 2 (database, authentication, sessions, authentication-state integrity, audit chain and checkpoints). See [docs/TASKS.md](docs/TASKS.md). Patient records, images and AI are **not yet implemented**.
+> **Status:** Milestone 2 is complete; Milestone 3 is in progress. See [docs/TASKS.md](docs/TASKS.md). Images and AI are **not yet implemented**.
+
+**M3 (implementation complete, pending project-lead acceptance):** patient CRUD and six typed clinical entry types (vitals, medications, allergies, medical conditions, encounters, clinical notes) with signed versions, tombstones and verify-before-disclose. Images (M4) and AI (M5) are not implemented. Schema version **4** requires a new installation at unused paths; there is no migration. Do not initialize over or delete an existing M2/M3 installation; retain its database, checkpoints and keys separately.
 
 ## Requirements
 
@@ -30,6 +32,17 @@ Copy-Item .env.example .env          # then edit values; never commit .env
 ### Legacy development sessions
 
 The session MAC now covers idle activity. Sessions created by the older M2 code fail verification and are not accepted or re-signed. For this greenfield prototype, use a fresh development installation in **new, separate** key, database, checkpoint and outbox locations; preserve the old installation and its keys and audit history. This does not migrate accounts: register and confirm them again in the new installation. Never point `init-keys` or `init-db` at the old locations. For example, set `AURA_KEY_DIR`, `AURA_DB_PATH`, `AURA_CHECKPOINT_DIR` and `AURA_MAIL_OUTBOX_DIR` to distinct, unused paths outside the repository, then run the two initialization commands above. Keep the old paths and backups until the project lead explicitly authorizes any disposal.
+
+### Demonstration data
+
+1. Start the app, register a doctor (for example username `drdemo`) at `/register`, and confirm it with the link in the outbox (see below).
+2. With the same `AURA_*` environment as the server, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli seed-demo --username drdemo
+```
+
+This adds five fictional patients with 28 entries and two demonstration revisions (one dosage change, one tombstoned note). Writes go through the normal clinical services, so every row is validated, owner-bound, signed, audited and checkpointed, and labelled `curated-demo-v1` in its signed payload. It never deletes or overwrites data, refuses unconfirmed accounts, and refuses to run a second time for the same doctor. A running server picks up the change on its next request (external-change re-verification). The audit actor is recorded as the doctor; the seeding provenance is visible in the signed payload, not as a separate operator identity.
 
 ## Run
 

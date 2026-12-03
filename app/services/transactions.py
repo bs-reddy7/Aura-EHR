@@ -34,6 +34,7 @@ class Tx:
         self.rt = rt
         self.events: list[tuple[int, str]] = []
         self.state_updates: dict = {}
+        self.entry_parents: dict = {}
 
     def audit(self, **kwargs):
         event = audit.append(self.rt.keys, **kwargs)
@@ -43,6 +44,8 @@ class Tx:
                 event.version_no,
                 event.version_mac_digest,
             )
+            if event.target_type == "clinical_entry":
+                self.entry_parents[event.target_public_id] = event.patient_public_id
         return event
 
     def state_event(self, action: str, target_type: str, row, *, actor: str | None, outcome="success", details=None):
@@ -108,6 +111,7 @@ def audited_write():
         rt.head = tx.events[-1]
         rt.ckp_sig = signature
         rt.expected.update(tx.state_updates)
+        rt.entry_parents.update(tx.entry_parents)
 
 
 @contextmanager
