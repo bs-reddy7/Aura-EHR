@@ -22,7 +22,8 @@ def _isolate_environment(monkeypatch):
 
 
 @pytest.fixture
-def runtime_dirs(tmp_path) -> dict[str, str]:
+def key_only_dirs(tmp_path) -> dict[str, str]:
+    """Keys exist, installation NOT initialized."""
     key_dir = tmp_path / "keys"
     checkpoint_dir = tmp_path / "checkpoints"
     db_path = tmp_path / "aura.db"
@@ -31,7 +32,15 @@ def runtime_dirs(tmp_path) -> dict[str, str]:
         "AURA_KEY_DIR": str(key_dir),
         "AURA_CHECKPOINT_DIR": str(checkpoint_dir),
         "AURA_DB_PATH": str(db_path),
+        "AURA_MAIL_OUTBOX_DIR": str(tmp_path / "outbox"),
     }
+
+
+@pytest.fixture
+def runtime_dirs(key_only_dirs) -> dict[str, str]:
+    """Keys + an explicitly initialized installation (database + checkpoint file)."""
+    create_app("testing", key_only_dirs, mode="init")
+    return key_only_dirs
 
 
 @pytest.fixture
@@ -67,10 +76,123 @@ def assessment_app(make_app):
     return make_app("assessment")
 
 
-CSRF_RE = re.compile(r'name="csrf_token" type="hidden" value="([^"]+)"')
+CSRF_RE = re.compile(r'<input[^>]*name="csrf_token"[^>]*value="([^"]+)"')
 
 
 def extract_csrf(html: str) -> str:
     match = CSRF_RE.search(html)
     assert match, "CSRF token field not found"
     return match.group(1)
+
+
+# --------------------------------------------------------------------------- M2 helpers
+import email
+import sqlite3
+from datetime import timedelta
+
+STRONG_PASSWORD = "copper lantern orbit meadow 42"
+STRONG_PASSWORD_2 = "violet harbor quartz falcon 77"
+LINK_RE = re.compile(r"http://127\.0\.0\.1:5000(/[A-Za-z0-9_\-/]+)")
+
+
+def outbox_messages(dirs: dict) -> list:
+    folder = Path(dirs["AURA_MAIL_OUTBOX_DIR"])
+    if not folder.is_dir():
+        return []
+    return [email.message_from_bytes(p.read_bytes()) for p in sorted(folder.glob("*.eml"))]
+
+
+def last_link(dirs: dict, prefix: str) -> str:
+    for msg in reversed(outbox_messages(dirs)):
+        body = msg.get_payload(decode=True).decode("utf-8")
+        for path in LINK_RE.findall(body):
+            if path.startswith(prefix):
+                return path
+    raise AssertionError(f"no {prefix} link in outbox")
+
+
+def token_from(path: str) -> str:
+    return path.rstrip("/").rsplit("/", 1)[1]
+
+
+def csrf_for(client, path: str = "/login") -> str:
+    return extract_csrf(client.get(path).get_data(as_text=True))
+
+
+def register(client, *, username="drsmith", email_addr="dr.smith@example.org", password=STRONG_PASSWORD,
+             full_name="Jane Smith", specialty="cardiology", **extra):
+    data = {
+        "csrf_token": csrf_for(client, "/register"),
+        "full_name": full_name,
+        "username": username,
+        "email": email_addr,
+        "specialty": specialty,
+        "password": password,
+        "confirm_password": extra.pop("confirm_password", password),
+        "synthetic_only": "y",
+        **extra,
+    }
+    return client.post("/register", data=data)
+
+
+def confirm(client, dirs) -> object:
+    path = last_link(dirs, "/confirm-email/")
+    html = client.get(path).get_data(as_text=True)
+    return client.post("/confirm-email", data={"csrf_token": extract_csrf(html), "token": token_from(path)})
+
+
+def login(client, username="drsmith", password=STRONG_PASSWORD, next_url=None, environ=None):
+    data = {"csrf_token": csrf_for(client), "username": username, "password": password}
+    if next_url is not None:
+        data["next"] = next_url
+    return client.post("/login", data=data, environ_base=environ or {})
+
+
+def session_cookie(client):
+    cookie = client.get_cookie("aura_sid")
+    return cookie.value if cookie else None
+
+
+@pytest.fixture
+def doctor(app, runtime_dirs):
+    """A registered and confirmed doctor; returns (client, dirs)."""
+    client = app.test_client()
+    assert register(client).status_code == 302
+    assert confirm(client, runtime_dirs).status_code == 302
+    return client, runtime_dirs
+
+
+@pytest.fixture
+def logged_in(app, doctor):
+    client, dirs = doctor
+    resp = login(client)
+    assert resp.status_code == 302, resp.get_data(as_text=True)
+    return client, dirs
+
+
+def raw_db(dirs) -> sqlite3.Connection:
+    """Direct database access simulating an attacker with file-level write access."""
+    conn = sqlite3.connect(dirs["AURA_DB_PATH"], isolation_level=None)
+    return conn
+
+
+@pytest.fixture
+def time_travel(monkeypatch):
+    """Shift the application clock forward: time_travel(minutes=31)."""
+    from app.services import clock
+
+    real = clock.utcnow
+    offset = {"delta": timedelta(0)}
+    monkeypatch.setattr(clock, "utcnow", lambda: real() + offset["delta"])
+
+    def _shift(**kwargs):
+        offset["delta"] += timedelta(**kwargs)
+
+    return _shift
+
+
+def audit_actions(app) -> list[str]:
+    from app.models import AuditEvent, db
+
+    with app.app_context():
+        return [e.action for e in db.session.query(AuditEvent).order_by(AuditEvent.seq)]

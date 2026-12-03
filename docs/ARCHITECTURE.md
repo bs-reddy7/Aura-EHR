@@ -3,33 +3,38 @@
 ## Overview
 
 ```
-Browser ──HTTP (127.0.0.1)──► Waitress (1 process, N threads) ──► Flask app (create_app)
-  before_request: deny-by-default guard · session load (M2) · CSRF (Flask-WTF, global)
-  blueprints: public · auth · dev_preview (development only) · clinical · intelligence · sentinel
-  services:   access (ownership chokepoint) · records (single write path) · integrity · audit
-              checkpoints · reconcile · uploads · mail
-  after_request: security headers + CSP
-Storage: SQLite (instance/aura.db) · AURA_KEY_DIR (4 keys) · AURA_CHECKPOINT_DIR · instance/uploads
-         instance/mail_outbox
+Browser ──HTTP (127.0.0.1)──► Waitress (1 process, 8 threads) ──► Flask app (create_app)
+  before_request: CSRF (Flask-WTF, global) · integrity freshness check · server-side session load
+                  · deny-by-default guard
+  blueprints: public · auth · account · clinical (dashboard) · dev_preview (development only)
+              · intelligence / sentinel (later)
+  services:   transactions (single audited write path) · audit · checkpoints · verification
+              · auth_state · accounts · mail · integrity (canonical + HMAC) · (M3) access, records
+  after_request: session cookie · security headers + CSP
+Storage: SQLite (AURA_DB_PATH) · AURA_KEY_DIR (4 keys) · AURA_CHECKPOINT_DIR (checkpoints, locks,
+         recovery/) · instance/mail_outbox (private) · (M4) instance/uploads
 ```
 
 ## Folder structure
 
 ```
-run.py                     Waitress entry point (loopback by default)
+run.py                     Waitress entry point (loopback; single-server lock)
 app/
-  __init__.py              create_app(): config → keys (fail-closed) → extensions → blueprints → hooks
+  __init__.py              create_app(env, overrides, mode=serve|init|verify)
   config.py                DevelopmentConfig · TestingConfig · AssessmentConfig (default)
-  extensions.py            csrf (Flask-WTF); db/limiter added in their milestones
-  cli.py                   python -m app.cli init-keys (more commands in later milestones)
-  security/                keys.py · headers.py · access_policy.py · (sessions, tokens, passwords: M2)
-  services/                (M2+) access.py · records.py · integrity.py · audit.py · checkpoints.py …
-  models/                  (M2+) SQLAlchemy models
-  public/ auth/ dev_preview/ clinical/ intelligence/ sentinel/   blueprints
-  templates/               layouts/ (base, public, app) · components/ (Jinja macros) · per-blueprint pages
-  static/                  css/aura.css · js/ (theme, shell, components, charts, csp-monitor) · vendor/
-tests/                     conftest.py · test_*.py
-docs/                      specifications (this folder)
+  extensions.py            csrf
+  cli.py                   python -m app.cli init-keys | init-db | verify [--expect] | checkpoint-digest
+  errors.py                generic error pages (400/401/404/405/413/429/500/503)
+  models/                  audit.py (installation_meta, audit_events) · auth.py (users, user_sessions, auth_tokens)
+  security/                keys · headers · access_policy · sessions · passwords · tokens · ratelimit · redirects
+                           data/common_passwords_15plus.txt (+ SOURCE.md)
+  services/                clock · integrity · database · writer · checkpoints · audit · auth_state
+                           verification · transactions · installation · accounts · mail
+  public/ auth/ account/ clinical/ dev_preview/ intelligence/ sentinel/   blueprints
+  templates/               layouts/ (base, public, app, workspace) · components/ui.html · per-blueprint pages
+  static/                  css/aura.css · js/ · vendor/ (pinned, SHA-256 manifest)
+tests/                     conftest.py (fixtures + helpers) · test_*.py
+docs/                      specifications
 ```
 
 ## Configuration
@@ -38,28 +43,46 @@ docs/                      specifications (this folder)
 
 | Setting | development | testing | assessment |
 |---|---|---|---|
-| DEBUG | on | off | off |
-| Dev UI preview (`/dev/preview`) | registered | off unless a test enables it | **never registered** (startup error if forced) |
-| Secure cookie flag | only if `AURA_TLS=1` | off | only if `AURA_TLS=1` |
+| DEBUG (Werkzeug debugger) | off | off | off |
+| Dev UI preview (`/dev/preview`) | registered | off | **never registered** (startup error if forced) |
+| Secure cookie / `__Host-` prefix / HSTS | only if `AURA_TLS=1` | off | only if `AURA_TLS=1` |
+| Argon2id cost | t=3, m=64 MiB, p=4 | t=1, m=1 MiB, p=1 (speed) | t=3, m=64 MiB, p=4 |
 | External AI | off unless explicitly enabled | off | **off** |
 
-Configuration is read from environment variables (`.env` via python-dotenv, not loaded when testing). See `.env.example`.
+Configuration comes from environment variables (`.env` is loaded by `run.py` and the CLI, never by tests). Tests must supply every path explicitly. See `.env.example`.
 
-## Startup sequence
+## Startup sequence (`create_app`)
 
-1. Select config. Reject unknown `AURA_ENV`. Reject dev preview in assessment.
-2. **Load the four keys from `AURA_KEY_DIR`.** If any key is missing, malformed or duplicated → raise `KeyConfigurationError` and refuse to start. Keys are never generated here.
-3. (M3+) Verify the checkpoint chain → verify the audit chain → compare the head → reconcile → only then write the startup checkpoint. Any failure puts the app in **integrity lockdown** (writes refused).
-4. Register blueprints, error handlers and security hooks.
+1. Select config. Reject an unknown `AURA_ENV` and unsafe combinations (dev preview, debug or external AI in assessment; CSRF disabled; missing paths; invalid mail backend or base URL).
+2. **Load the four keys.** Missing, malformed or duplicate keys → `KeyConfigurationError`. Keys are never generated.
+3. `mode="init"`: refuse if a database or checkpoints exist, then create the checkpoint header → schema + triggers → `installation_meta` → genesis audit event → first checkpoint. Otherwise: refuse to start if the database file is missing (never recreated).
+4. Check that `installation_meta` key fingerprints match the loaded keys (mismatch → refuse) and that the schema version matches.
+5. Full verification (`services/verification.py`): meta MAC → checkpoint file → audit chain → checkpoints vs chain (crash recovery in `serve` mode) → expected auth state → reconciliation. Fatal findings → **integrity lockdown**; object findings → quarantine at use.
+6. `serve` mode, not in lockdown: write `CHECKPOINT_RECOVERED` (if any) and `APP_STARTED` audit events.
+7. Register blueprints, hooks, error handlers.
 
 ## Request lifecycle
 
-`before_request` deny-by-default guard → CSRF check on POST/PUT/PATCH/DELETE → view → `after_request` security headers.
+1. CSRF check on POST/PUT/PATCH/DELETE.
+2. `refresh_if_changed`: if the DB audit head or checkpoint file changed outside this process, re-verify under the writer lock.
+3. `load_request_session`: cookie → digest → session + user rows → MAC + expected-state checks → revocation/expiry/credential-version checks → `g.user`. Allowlisted document GET requests with browser navigation fetch mode renew the signed idle expiry at most once per minute through an audited write; static, polling and HEAD/OPTIONS requests do not renew it. The fetch header is not an authentication signal and can be forged.
+4. Deny-by-default guard.
+5. View.
+6. `after_request`: set or clear the session cookie, then security headers.
 
-## Concurrency model (M3+)
+## Write path and concurrency
 
-Waitress runs **one process**. Clinical mutations take a process-wide lock plus an OS file lock in the checkpoint directory, so CLI writers are serialized too. Inside the lock: `BEGIN IMMEDIATE` → version + current row + audit event → commit → checkpoint append + fsync. Running multiple processes is unsupported, and startup refuses if the lock is held.
+- Waitress runs **one process**; `run.py` holds `<checkpoint_dir>/.server.lock` and refuses a second server.
+- Every write uses `audited_write()`:
+  1. Process-wide re-entrant lock plus an OS file lock (`.writer.lock`, so CLI writers are serialized too).
+  2. Roll back to a fresh snapshot.
+  3. Consistency check.
+  4. Mutations + audit events.
+  5. Commit.
+  6. One checkpoint line per event (fsync).
+  7. Update the in-memory expected state.
+- Expensive Argon2 work happens **outside** the lock; inside, `state_version` is re-checked to reject concurrent changes.
 
 ## Deployment
 
-Local only: `python run.py` binds to `127.0.0.1:5000`. Binding to a non-loopback address requires `AURA_ALLOW_NON_LOOPBACK=1` and is unsupported until TLS mode exists (deferred).
+Local only: `python run.py` binds to `127.0.0.1:5000`. Binding to a non-loopback address requires `AURA_ALLOW_NON_LOOPBACK=1` and is unsupported until a TLS mode exists (deferred).

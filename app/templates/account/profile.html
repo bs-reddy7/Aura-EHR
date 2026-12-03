@@ -1,0 +1,35 @@
+{% extends "layouts/workspace.html" %}
+{% from "components/ui.html" import page_header, field, select_field, pill %}
+{% block title %}Profile{% endblock %}
+{% block page_title %}Profile{% endblock %}
+
+{% block content %}
+{{ page_header("Profile", "Your doctor profile. Username and email cannot be changed in this version.") }}
+<div class="row g-3">
+  <div class="col-xl-7">
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">Details</h2></header>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('account.update_profile') }}" novalidate>
+          {{ form.hidden_tag() }}
+          {{ field(form.full_name, autocomplete="name") }}
+          {{ select_field(form.specialty) }}
+          <button type="submit" class="btn btn-primary mt-3">Save changes</button>
+        </form>
+      </div>
+    </section>
+  </div>
+  <div class="col-xl-5">
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">Account</h2></header>
+      <div class="card-body">
+        <dl class="aura-dl mb-0">
+          <dt>Username</dt><dd>@{{ current_doctor.username }}</dd>
+          <dt>Email</dt><dd>{{ current_doctor.email }} {{ pill("Confirmed", "accent", dot=True) }}</dd>
+          <dt>Member since</dt><dd>{{ current_doctor.created_at[:10] }}</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -139,5 +139,10 @@ def test_csrf_cannot_be_disabled(make_app, env):
 def test_debug_is_off_and_session_key_comes_from_key_file(make_app, runtime_dirs, env):
     app = make_app(env)
     assert app.debug is False
+    from app.services.integrity import DOMAIN_FLASK_SECRET, derive
+
     ring = load_keys(runtime_dirs["AURA_KEY_DIR"])
-    assert app.config["SECRET_KEY"] == ring.session
+    # Flask's cookie-signing secret is derived from the session key (domain-separated);
+    # the raw key is never shared with a second algorithm.
+    assert app.config["SECRET_KEY"] == derive(ring.session, DOMAIN_FLASK_SECRET)
+    assert app.config["SECRET_KEY"] != ring.session

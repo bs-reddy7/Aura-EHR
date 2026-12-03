@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% from "components/ui.html" import icon, brand, theme_switch %}
+{% from "components/ui.html" import icon, brand, theme_switch, flash_messages, lockdown_banner %}
 
 {% set nav_items = [
   ("public.home", "Home"),
@@ -24,14 +24,20 @@
       </ul>
       <div class="d-flex align-items-center gap-2 ms-md-auto pb-3 pb-md-0">
         {{ theme_switch() }}
+        {% if current_doctor %}
+        <a class="btn btn-primary" href="{{ url_for('clinical.dashboard') }}">Open workspace</a>
+        {% else %}
         <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Sign in</a>
         <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
       </div>
     </div>
   </nav>
 </header>
 
+{% if integrity_lockdown %}{{ lockdown_banner() }}{% endif %}
 <main id="main" class="aura-public-main" tabindex="-1">
+  {% if get_flashed_messages() %}<div class="container-xl pt-4">{{ flash_messages() }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
 

@@ -21,11 +21,12 @@ def test_public_page_renders(client, path):
     assert "Synthetic data only" in html
 
 
-@pytest.mark.parametrize("path", ["/login", "/register", "/forgot-password"])
-def test_auth_interfaces_are_labelled_previews_with_disabled_submit(client, path):
+@pytest.mark.parametrize("path", ["/login", "/register", "/forgot-password", "/resend-confirmation"])
+def test_auth_forms_are_live_with_csrf(client, path):
     html = client.get(path).get_data(as_text=True)
-    assert "Interface preview" in html
-    assert re.search(r'<button type="submit"[^>]*\bdisabled\b', html)
+    assert "Interface preview" not in html
+    assert re.search(r'<button type="submit" class="btn btn-primary[^"]*">', html)
+    assert not re.search(r'<button type="submit"[^>]*disabled', html)
     assert 'name="csrf_token"' in html
 
 
@@ -42,14 +43,6 @@ def test_login_supports_password_managers(client):
     assert 'autocomplete="username"' in html
     assert 'autocomplete="current-password"' in html
     assert "onpaste" not in html
-
-
-def test_auth_routes_do_not_accept_submissions_yet(client):
-    from conftest import extract_csrf
-
-    token = extract_csrf(client.get("/login").get_data(as_text=True))
-    resp = client.post("/login", data={"csrf_token": token, "username": "x", "password": "y" * 20})
-    assert resp.status_code == 405
 
 
 def test_404_is_generic(client):

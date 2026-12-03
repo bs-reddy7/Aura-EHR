@@ -23,11 +23,11 @@ AURA is a locally hosted, security-first, AI-assisted Electronic Health Record (
 |---|---|---|
 | A1 | Public homepage and navigation | M1 ✅ |
 | A2 | EHR information page and About Us page | M1 ✅ |
-| A3 | Doctor registration (interface M1, function M2) | M1/M2 |
-| A4 | Username + password authentication | M2 |
-| A5 | Strong-password guidance (≥ 15 characters, passphrases) | M1 (UI) / M2 (enforced) |
-| A6 | Email confirmation | M2 |
-| A7 | Email-based password recovery | M2 |
+| A3 | Doctor registration | M2 ✅ |
+| A4 | Username + password authentication | M2 ✅ |
+| A5 | Strong-password guidance (≥ 15 characters, passphrases) | M2 ✅ (enforced server-side) |
+| A6 | Email confirmation | M2 ✅ (local outbox; optional SMTP) |
+| A7 | Email-based password recovery | M2 ✅ |
 | A8 | Complete patient EHR CRUD | M3 |
 | A9 | Strict doctor-specific patient isolation | M3 |
 | A10 | ≥ 3 standard input fields, checkbox, radio, native date, JS date picker (Flatpickr), textarea | M3 |

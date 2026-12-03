@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% from "components/ui.html" import icon, brand, theme_switch, preview_banner, pill %}
+{% from "components/ui.html" import icon, brand, theme_switch, preview_banner, pill, lockdown_banner, flash_messages %}
 {#- Application shell. In Milestone 1 it is rendered only by the development preview. -#}
 
 {% block body_class %}aura-app{% endblock %}
@@ -8,7 +8,7 @@
 <div class="aura-shell">
   <aside class="aura-sidebar" id="aura-sidebar" aria-label="Application">
     <div class="aura-sidebar-head">
-      {{ brand(url_for("dev_preview.index"), sub="Clinical") }}
+      {% block brand %}{{ brand(url_for("public.home"), sub="Clinical") }}{% endblock %}
       <button type="button" class="btn btn-ghost btn-icon-only aura-sidebar-close d-lg-none" data-aura-sidebar-close aria-label="Close navigation">{{ icon("x") }}</button>
     </div>
     <nav class="aura-sidebar-nav" aria-label="Sections">
@@ -22,6 +22,7 @@
 
   <div class="aura-main">
     {% block banner %}{% endblock %}
+    {% if integrity_lockdown %}{{ lockdown_banner() }}{% endif %}
     <header class="aura-topbar">
       <button type="button" class="btn btn-ghost btn-icon-only" data-aura-sidebar-toggle aria-controls="aura-sidebar" aria-expanded="true" aria-label="Toggle navigation">
         {{ icon("layout-sidebar-left-collapse") }}
@@ -42,6 +43,7 @@
       </div>
     </header>
     <main id="main" class="aura-content" tabindex="-1">
+      {{ flash_messages() }}
       {% block content %}{% endblock %}
     </main>
   </div>

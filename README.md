@@ -7,7 +7,7 @@ University Health Informatics project: a locally hosted, security-first, AI-assi
 - **AURA Sentinel:** audit and integrity
 
 > **Synthetic data only.** Never enter real patient information.
-> **Status:** Milestone 1 (foundation and UI shell). See [docs/TASKS.md](docs/TASKS.md). Authentication, records, integrity and AI are **not yet implemented**.
+> **Status:** Milestone 2 (database, authentication, sessions, authentication-state integrity, audit chain and checkpoints). See [docs/TASKS.md](docs/TASKS.md). Patient records, images and AI are **not yet implemented**.
 
 ## Requirements
 
@@ -21,9 +21,15 @@ python -m venv .venv
 Copy-Item .env.example .env          # then edit values; never commit .env
 # Create the four keys ONCE (outside the repo; default %LOCALAPPDATA%\AURA\keys)
 .\.venv\Scripts\python.exe -m app.cli init-keys
+# Create the database and checkpoint file ONCE (default instanceura.db and %LOCALAPPDATA%\AURA\checkpoints)
+.\.venv\Scripts\python.exe -m app.cli init-db
 ```
 
-`init-keys` refuses to run if keys, a database or checkpoints already exist. The app refuses to start without its keys and never generates replacements. Back up the key directory separately from the database.
+`init-keys` and `init-db` refuse to run over an existing installation. The app refuses to start without its keys or database and never recreates either. Back up the key directory, the database and the checkpoint directory **separately**.
+
+### Legacy development sessions
+
+The session MAC now covers idle activity. Sessions created by the older M2 code fail verification and are not accepted or re-signed. For this greenfield prototype, use a fresh development installation in **new, separate** key, database, checkpoint and outbox locations; preserve the old installation and its keys and audit history. This does not migrate accounts: register and confirm them again in the new installation. Never point `init-keys` or `init-db` at the old locations. For example, set `AURA_KEY_DIR`, `AURA_DB_PATH`, `AURA_CHECKPOINT_DIR` and `AURA_MAIL_OUTBOX_DIR` to distinct, unused paths outside the repository, then run the two initialization commands above. Keep the old paths and backups until the project lead explicitly authorizes any disposal.
 
 ## Run
 
@@ -32,6 +38,25 @@ Copy-Item .env.example .env          # then edit values; never commit .env
 ```
 
 `AURA_ENV` selects the configuration: `assessment` (the default and most restrictive), `development` (enables the `/dev/preview` UI preview), or `testing`.
+
+### Registering and confirming an account (local outbox)
+
+1. Open http://127.0.0.1:5000/register and create a doctor account (synthetic details only).
+2. AURA writes the confirmation email as an `.eml` file to `instance\mail_outbox\` (or `AURA_MAIL_OUTBOX_DIR`). It is never served over HTTP. Open the newest file in a mail client or text editor and copy the `http://127.0.0.1:5000/confirm-email/...` link. If the line is wrapped with `=` characters (quoted-printable encoding), join it, or open the file in a mail client.
+3. Open the link and press **Confirm my email**. The account is confirmed only by this POST, not by opening the link.
+4. Sign in at `/login`. Password-reset emails arrive in the same folder.
+
+For real email, set `AURA_MAIL_BACKEND=smtp` and the `AURA_SMTP_*` variables in `.env` (STARTTLS on 587 or TLS on 465). Links use `AURA_BASE_URL`, which must match the address you serve on.
+
+### Integrity checks (operator)
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli verify                 # read-only; exit 1 on findings
+.\.venv\Scripts\python.exe -m app.cli checkpoint-digest      # keep the printed digest OFF this machine
+.\.venv\Scripts\python.exe -m app.cli verify --expect <digest>
+```
+
+If verification fails at startup, AURA runs in **integrity lockdown**: pages stay readable but every change, including sign-in, is refused until the operator investigates.
 
 ## Test
 

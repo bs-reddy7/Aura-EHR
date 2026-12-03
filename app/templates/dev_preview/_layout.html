@@ -1,7 +1,9 @@
 {% extends "layouts/app.html" %}
-{% from "components/ui.html" import icon, preview_banner, pill %}
+{% from "components/ui.html" import icon, preview_banner, pill, brand %}
 
 {% block title %}{{ section.title if section else "CSP spike" }} · UI preview{% endblock %}
+
+{% block brand %}{{ brand(url_for("dev_preview.index"), sub="Clinical") }}{% endblock %}
 
 {% block banner %}
 {{ preview_banner("Development-only layout preview. Not connected to data or authentication; nothing here is operational. Excluded from the assessment configuration.") }}

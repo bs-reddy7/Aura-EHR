@@ -1,0 +1,68 @@
+{% extends "layouts/workspace.html" %}
+{% from "components/ui.html" import icon, page_header, pill, alert, empty_state %}
+{% block title %}Sessions & activity{% endblock %}
+{% block page_title %}Sessions & activity{% endblock %}
+
+{% block content %}
+{% call page_header("Sessions & activity", "Your server-side sessions and recent security events. Sessions end after 30 minutes of inactivity or 8 hours in total.") %}
+  <form method="post" action="{{ url_for('account.revoke_other_sessions') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline"{% if sessions|length < 2 %} disabled aria-disabled="true" title="No other active sessions"{% endif %}>{{ icon("logout") }} Sign out other sessions</button>
+  </form>
+{% endcall %}
+
+<section class="card mb-4">
+  <header class="card-header"><h2 class="card-title">Active sessions</h2></header>
+  {% if sessions %}
+  <div class="table-responsive">
+    <table class="aura-table">
+      <thead><tr><th scope="col">Device</th><th scope="col">Started (UTC)</th><th scope="col">Last activity (UTC)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for s in sessions %}
+        <tr>
+          <td>{{ (s.user_agent or "Unknown device")[:70] }} {% if s.public_id == current_id %}{{ pill("This session", "accent", dot=True) }}{% endif %}</td>
+          <td>{{ s.created_at[:16]|replace("T", " ") }}</td>
+          <td>{{ s.last_seen_at[:16]|replace("T", " ") }}</td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('account.revoke_session', session_id=s.public_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state("fingerprint", "No active sessions", "") }}
+  {% endif %}
+</section>
+
+<section class="card">
+  <header class="card-header d-flex justify-content-between align-items-center">
+    <div><h2 class="card-title">Recent security activity</h2><p class="card-subtitle mb-0">Events from the authenticated audit log where you are the actor or the account</p></div>
+  </header>
+  {% if not events_valid %}
+    <div class="card-body pb-0">{{ alert("danger", "Audit verification failed", "One or more events below failed MAC verification and their details are hidden.") }}</div>
+  {% endif %}
+  {% if events %}
+  <div class="table-responsive">
+    <table class="aura-table">
+      <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td>{{ e.ts[:19]|replace("T", " ") }}</td>
+          <td>{{ e.label }}{% if e.reason %} <span class="text-muted">({{ e.reason|replace("_", " ") }})</span>{% endif %}{% if not e.valid %} {{ pill("MAC invalid", "warning") }}{% endif %}</td>
+          <td>{{ pill(e.outcome, "accent" if e.outcome == "success" else ("warning" if e.outcome in ("failure", "denied") else "neutral")) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state("history", "No security events", "") }}
+  {% endif %}
+</section>
+{% endblock %}

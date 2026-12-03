@@ -6,9 +6,9 @@ Presentation **7 Dec 2026**. Final submission **18 Dec 2026**. Update this file 
 
 | Milestone | Scope | Status |
 |---|---|---|
-| M1 | Docs, Flask foundation, secure baseline, Tabler + AURA design system, public pages, auth interfaces, dev preview, CSP spike, smoke tests | ✅ **Complete, awaiting review** (3 Dec) |
-| M2 | Server-side sessions, registration, email confirmation (outbox/SMTP), login/logout, password reset/change, atomic tokens, auth-state MACs, rate limits | ⏳ Not started |
-| M3 | Models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, canonical/HMAC versions, audit chain, checkpoints, reconciliation, startup verification, lockdown, `verify`/`checkpoint-digest` CLI | ⏳ |
+| M1 | Docs, Flask foundation, secure baseline, Tabler + AURA design system, public pages, auth interfaces, dev preview, CSP spike, smoke tests | ✅ Approved, committed `083581b` (3 Dec) |
+| M2 | Database foundation, registration, email confirmation (outbox/SMTP), login/logout, server-side sessions, password reset/change, profile, atomic tokens, auth-state integrity, shared audit chain + checkpoints + verification, `init-db`/`verify`/`checkpoint-digest` CLI | ✅ **Complete, awaiting review, not committed** (3 Dec) |
+| M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ⏳ |
 | M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ⏳ |
 | M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, timeline, trend charts, completeness checks | ⏳ |
 | P2 | Command palette, version comparison, MFA, refinements | ⏳ |
@@ -21,6 +21,42 @@ Presentation **7 Dec 2026**. Final submission **18 Dec 2026**. Update this file 
 4. Drop the interactive timeline.
 5. Collapse entry types to vitals, medications, allergies and notes.
 6. Design pass reduced to tokens + shell.
+
+## Milestone 2 — actual results (3 Dec 2026)
+
+**M2 hardening:** session MACs cover idle fields; old sessions are rejected rather than re-signed. For this greenfield prototype the compatibility procedure is a separate fresh installation and new accounts, preserving the old files and audit history (README). Limiter capacity is 10,000 buckets, and all login attempts count. A failed post-commit checkpoint enters lockdown and returns an uncertain-outcome 503. See SECURITY.md for navigation and other limits.
+
+Final hardening verification: **348 tests passed**, application coverage **92%**, `pip-audit` reported no known vulnerabilities, and `git diff --check` passed. Browser authentication smoke testing was not repeated in this pass; the previous M2 browser result below predates these changes.
+
+### Done
+- [x] Flask-SQLAlchemy + SQLite: foreign keys, WAL, `synchronous=FULL`, busy timeout, explicit `BEGIN`, single-writer lock (thread + OS file lock), single-server lock in `run.py`.
+- [x] Explicit initialization (`python -m app.cli init-db`). It refuses existing databases or checkpoints; the app refuses to start without a database and never recreates it. Schema-version and key-fingerprint binding.
+- [x] Schema: `installation_meta`, `audit_events` (append-only triggers), `users`, `user_sessions`, `auth_tokens` with unique and foreign-key constraints and CHECKs.
+- [x] Authentication-state integrity: HMAC rows (session key, domain-separated), `state_version` and audited `(version, MAC digest)`, an in-memory expected state rebuilt from the verified chain (replay detection), reconciliation (deletion detection), fail-closed handling with `INTEGRITY_FAILURE` audit events, and the rule "never re-sign without verifying".
+- [x] Shared audit chain and checkpoints (one per audit event), full startup verification, crash recovery (DB ahead, torn tail), integrity lockdown (503 writes + banner), `verify [--expect]` and `checkpoint-digest` CLI. Designed for reuse by clinical records.
+- [x] Registration (field allowlist, email-validator, Argon2id, ≥15 characters, local blocklist, pattern and personal-info checks), duplicate handling, email confirmation (GET page → POST + CSRF, single use, 24 h, supersession, 3/h per account), resend.
+- [x] Login (generic errors, constant Argon2 work, 5/min/IP and 20 attempts/h/account), server-side sessions (digest storage, HttpOnly + SameSite=Lax, Secure + `__Host-` with TLS, rotation, 30 min sliding idle, 8 h signed absolute, credential-version binding), logout (POST + CSRF).
+- [x] Forgot and reset password (generic response, 30 min single-use tokens, all sessions revoked), password change (current password required, all sessions revoked, caller gets a new session), profile (full name and specialty only), active sessions page with per-session and "other sessions" sign-out, MAC-verified security activity.
+- [x] Authenticated workspace shell (`/dashboard`) with the real doctor name, a working account menu and logout. Unimplemented modules are shown as unavailable with milestone tags; there is no preview banner and no sample data.
+- [x] Safe redirects (`next` allowlisted to local GET routes, not auth pages); email links from `AURA_BASE_URL` only.
+- [x] Tests: **330 passed** (209 pre-existing + 121 new), coverage 93%. `pip-audit`: no known vulnerabilities. `pip check`: OK.
+- [x] Browser verification (headless Chromium against Waitress, development config):
+  - register: a common password is rejected with both reasons; a valid passphrase succeeds
+  - outbox email → confirmation page (database unchanged after GET) → POST confirms → link reuse is rejected
+  - wrong password and unknown username produce the identical message
+  - a protected page redirects to login, and login returns to it via `next`
+  - cookie is HttpOnly + SameSite=Lax
+  - dashboard shows the real name with no preview banner; account menu and sessions/activity page work; logout works
+  - forgot → reset email → new password set → old password rejected → new password works → logout
+  - all 192 requests went to 127.0.0.1, with no JS or CSP errors (only browser log lines for the intentional 400/401 page responses)
+  - `verify` afterwards: OK, 21 events = 21 checkpoints
+
+### Deviations / decisions for review
+- **Flask-Limiter was not used.** A small in-memory limiter (`security/ratelimit.py`) is used instead: one fewer dependency, per-account keys and isolated tests. It shares Flask-Limiter's restart limitation.
+- **`python -m app.cli verify` and `checkpoint-digest` were implemented now** (planned for M3), because the replay and rollback tests require them.
+- **Flask `SECRET_KEY` is derived** from the session key (HMAC label `AURA-FLASK-SECRET-v1`) instead of reusing the raw key.
+- **Registration enumeration hardening:** duplicate usernames and emails now receive the generic check-email redirect.
+- **Tests were written after the core modules in this session**, not strictly before. The critical boundaries (atomic tokens, replay, truncation, rollback, crash recovery) all have dedicated tests now.
 
 ## Milestone 1 — actual results (3 Dec 2026)
 

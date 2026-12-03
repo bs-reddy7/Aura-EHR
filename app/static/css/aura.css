@@ -546,6 +546,23 @@ hr { border-color: var(--aura-border); opacity: 1; }
 .aura-setting-title { font-weight: 500; color: var(--aura-text); font-size: .875rem; }
 .aura-setting-desc { color: var(--aura-text-muted); font-size: .8125rem; margin: .125rem 0 0; }
 
+/* ---------- Milestone 2: authenticated workspace ---------- */
+.aura-lockdown-banner {
+  display: flex; align-items: center; gap: .625rem; flex-wrap: wrap;
+  padding: .625rem 1rem; font-size: .8125rem; color: var(--aura-danger-soft-fg);
+  background: var(--aura-danger-soft); border-bottom: 1px solid var(--aura-border);
+}
+.aura-lockdown-banner code { color: inherit; background: transparent; padding: 0; }
+.aura-nav-item.is-unavailable { color: var(--aura-text-muted); opacity: .6; cursor: not-allowed; }
+.aura-nav-item.is-unavailable:hover { background: transparent; color: var(--aura-text-muted); }
+.aura-nav-note { margin-left: auto; font-size: .6875rem; font-weight: 500; }
+.aura-stat-value.aura-stat-live { color: var(--aura-text); }
+.aura-dl { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; font-size: .8125rem; }
+.aura-dl dt { color: var(--aura-text-muted); font-weight: 500; }
+.aura-dl dd { margin: 0; color: var(--aura-text); word-break: break-word; }
+.dropdown-menu form { margin: 0; }
+.dropdown-menu button.dropdown-item { width: 100%; text-align: left; background: transparent; border: 0; }
+
 /* ---------- Flatpickr theme alignment ---------- */
 .flatpickr-calendar {
   background: var(--aura-surface); border: 1px solid var(--aura-border); box-shadow: var(--aura-shadow-lg);

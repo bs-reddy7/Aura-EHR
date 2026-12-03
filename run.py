@@ -40,11 +40,23 @@ def main() -> int:
         print(f"ERROR: refusing to bind to non-loopback address {host!r}.", file=sys.stderr)
         return 2
 
+    from app.config import BaseConfig
+    from app.services.writer import ProcessLock
+
+    checkpoint_dir = Path(os.environ.get("AURA_CHECKPOINT_DIR") or BaseConfig.runtime_settings()["AURA_CHECKPOINT_DIR"])
+    server_lock = ProcessLock(checkpoint_dir / ".server.lock")
+    if not server_lock.acquire():
+        print("ERROR: another AURA server is already running for this installation.", file=sys.stderr)
+        return 2
+
     try:
         app = create_app()
     except (KeyConfigurationError, ConfigurationError) as exc:
         print(f"ERROR: AURA refused to start: {exc}", file=sys.stderr)
         return 2
+    lockdown = app.extensions["aura_integrity"].lockdown_reason
+    if lockdown:
+        print(f"WARNING: integrity lockdown — changes are refused: {lockdown}", file=sys.stderr)
 
     print(f"AURA ({app.config['ENV_NAME']}) on http://{host}:{port}  — Ctrl+C to stop")
     serve(app, host=host, port=port, threads=8, ident="AURA")

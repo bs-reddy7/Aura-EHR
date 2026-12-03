@@ -174,3 +174,29 @@
   {{ icon("eye") }}<strong>UI preview</strong><span>{{ text }}</span>
 </div>
 {%- endmacro %}
+
+{% macro flash_messages() -%}
+{%- set messages = get_flashed_messages(with_categories=True) -%}
+{%- if messages %}
+<div class="aura-flash d-grid gap-2 mb-4" role="status" aria-live="polite">
+  {% for category, message in messages %}
+    {{ alert(category if category in ("success", "info", "warning", "danger") else "info", None, message) }}
+  {% endfor %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{% macro lockdown_banner() -%}
+<div class="aura-lockdown-banner" role="alert">
+  {{ icon("shield-lock") }}<strong>Integrity lockdown</strong>
+  <span>AURA could not verify its records and has stopped accepting changes. Operator: run <code>python -m app.cli verify</code>.</span>
+</div>
+{%- endmacro %}
+
+{% macro nav_item(label, icon_name, href=None, active=False, unavailable_note=None) -%}
+{% if href %}
+<a class="aura-nav-item" href="{{ href }}"{% if active %} aria-current="page"{% endif %} title="{{ label }}">{{ icon(icon_name) }}<span class="aura-label">{{ label }}</span></a>
+{% else %}
+<span class="aura-nav-item is-unavailable" aria-disabled="true" title="{{ label }} — {{ unavailable_note }}">{{ icon(icon_name) }}<span class="aura-label">{{ label }}</span><span class="aura-nav-note aura-label">{{ unavailable_note }}</span></span>
+{% endif %}
+{%- endmacro %}

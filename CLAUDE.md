@@ -262,21 +262,4 @@ A working interface alone does not constitute a completed feature.
 
 ## 12. Current milestone
 
-Milestone 1 — Project Foundation and Application Shell.
-
-The approved scope includes:
-
-- Permanent project documentation.
-- Flask application factory.
-- Secure baseline configuration.
-- Dependency management.
-- Tabler frontend integration.
-- AURA design system.
-- Public website pages.
-- Authentication interface previews.
-- Development-only clinical workspace preview.
-- Responsive navigation and themes.
-- CSP compatibility testing.
-- Application smoke tests.
-
-Do not proceed to full authentication, clinical CRUD, record integrity implementation, AI integration or Sentinel backend functionality until separately approved.
+Obtain the active milestone and approved scope from `docs/TASKS.md` and the project lead's current task. Do not start a later milestone without approval.

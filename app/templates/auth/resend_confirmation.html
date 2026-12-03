@@ -1,0 +1,18 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Resend confirmation{% endblock %}
+
+{% block content %}
+<div class="aura-auth">
+  <div class="card aura-auth-card"><div class="card-body">
+    <h1>Resend confirmation email</h1>
+    <p class="aura-auth-sub">Enter the email address you registered with. If an unconfirmed account exists, a new link will be sent and earlier links stop working.</p>
+    <form method="post" action="{{ url_for('auth.resend_confirmation') }}" class="mt-4" novalidate>
+      {{ form.hidden_tag() }}
+      {{ field(form.email, autocomplete="email") }}
+      <button type="submit" class="btn btn-primary w-100 mt-4">Send confirmation link</button>
+    </form>
+    <p class="aura-auth-foot"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+  </div></div>
+</div>
+{% endblock %}

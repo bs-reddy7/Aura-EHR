@@ -1,0 +1,59 @@
+{% extends "layouts/workspace.html" %}
+{% from "components/ui.html" import icon, page_header, empty_state, pill %}
+{% block title %}Overview{% endblock %}
+{% block page_title %}Overview{% endblock %}
+
+{% block content %}
+{{ page_header("Welcome, " ~ current_doctor.full_name, "Your clinical workspace. Patient records become available in Milestone 3; nothing on this page is sample data.") }}
+
+<div class="row g-3 mb-4">
+  {% for label, ic, note in [
+    ("Patients", "users", "Patient records: Milestone 3"),
+    ("Encounters (7 days)", "stethoscope", "Clinical records: Milestone 3"),
+    ("Drafts awaiting review", "sparkles", "AURA Intelligence: Milestone 5"),
+  ] %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card aura-stat">
+      <div class="aura-stat-label"><span>{{ label }}</span>{{ icon(ic, "aura-icon-sm") }}</div>
+      <div class="aura-stat-value" aria-label="Not available">—</div>
+      <div class="aura-stat-note">{{ note }}</div>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card aura-stat">
+      <div class="aura-stat-label"><span>Active sessions</span>{{ icon("fingerprint", "aura-icon-sm") }}</div>
+      <div class="aura-stat-value aura-stat-live">{{ active_sessions }}</div>
+      <div class="aura-stat-note"><a href="{{ url_for('account.sessions') }}">Manage sessions</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="card h-100">
+      <header class="card-header d-flex justify-content-between align-items-center">
+        <div><h2 class="card-title">Patients</h2><p class="card-subtitle mb-0">Only patients you create will ever appear here</p></div>
+        {{ pill("Milestone 3", "neutral") }}
+      </header>
+      {{ empty_state("users", "Patient records are not available yet", "Creating and managing synthetic patient records is implemented in the next milestone.") }}
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card h-100">
+      <header class="card-header"><h2 class="card-title">Your account</h2></header>
+      <div class="card-body">
+        <dl class="aura-dl mb-0">
+          <dt>Username</dt><dd>@{{ current_doctor.username }}</dd>
+          <dt>Specialty</dt><dd>{{ specialty_label }}</dd>
+          <dt>Email</dt><dd>{{ current_doctor.email }} {{ pill("Confirmed", "accent", dot=True) }}</dd>
+        </dl>
+        <div class="d-flex gap-2 mt-3 flex-wrap">
+          <a class="btn btn-outline btn-sm" href="{{ url_for('account.profile') }}">Edit profile</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('account.sessions') }}">Security activity</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

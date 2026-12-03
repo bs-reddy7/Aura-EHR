@@ -54,10 +54,28 @@ class BaseConfig:
     SEND_FILE_MAX_AGE_DEFAULT = 3600
     JSON_SORT_KEYS = False
 
+    # Database (SQLite via Flask-SQLAlchemy; URI derived from AURA_DB_PATH)
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_RECORD_QUERIES = False
+
+    # Server-side sessions and authentication tokens
+    AURA_SESSION_IDLE_MINUTES = 30
+    AURA_SESSION_ABSOLUTE_HOURS = 8
+    AURA_SESSION_TOUCH_SECONDS = 60
+    AURA_CONFIRM_TOKEN_HOURS = 24
+    AURA_RESET_TOKEN_MINUTES = 30
+    AURA_TOKENS_PER_HOUR = 3
+
+    # Argon2id (argon2-cffi RFC 9106 "low memory" profile: t=3, m=64 MiB, p=4)
+    ARGON2_TIME_COST = 3
+    ARGON2_MEMORY_COST = 65536
+    ARGON2_PARALLELISM = 4
+
     @classmethod
     def runtime_settings(cls) -> dict:
         """Paths and flags read from the environment at app creation time."""
         tls = _env_flag("AURA_TLS")
+        port = os.environ.get("AURA_PORT", "5000")
         return {
             "AURA_KEY_DIR": os.environ.get("AURA_KEY_DIR") or _default_runtime_dir("keys"),
             "AURA_CHECKPOINT_DIR": os.environ.get("AURA_CHECKPOINT_DIR")
@@ -65,6 +83,16 @@ class BaseConfig:
             "AURA_DB_PATH": os.environ.get("AURA_DB_PATH") or str(PROJECT_ROOT / "instance" / "aura.db"),
             "AURA_TLS": tls,
             "SESSION_COOKIE_SECURE": tls,
+            # Links in emails are built from this fixed value, never from the Host header.
+            "AURA_BASE_URL": os.environ.get("AURA_BASE_URL") or f"http://127.0.0.1:{port}",
+            "AURA_MAIL_BACKEND": os.environ.get("AURA_MAIL_BACKEND", "outbox"),
+            "AURA_MAIL_OUTBOX_DIR": os.environ.get("AURA_MAIL_OUTBOX_DIR")
+            or str(PROJECT_ROOT / "instance" / "mail_outbox"),
+            "AURA_MAIL_FROM": os.environ.get("AURA_MAIL_FROM", "AURA EHR <no-reply@aura.local>"),
+            "AURA_SMTP_HOST": os.environ.get("AURA_SMTP_HOST", ""),
+            "AURA_SMTP_PORT": os.environ.get("AURA_SMTP_PORT", "587"),
+            "AURA_SMTP_USERNAME": os.environ.get("AURA_SMTP_USERNAME", ""),
+            "AURA_SMTP_PASSWORD": os.environ.get("AURA_SMTP_PASSWORD", ""),
         }
 
 
@@ -79,6 +107,10 @@ class DevelopmentConfig(BaseConfig):
 class TestingConfig(BaseConfig):
     ENV_NAME = "testing"
     TESTING = True
+    # Cheaper Argon2id parameters keep the suite fast; production parameters are unchanged.
+    ARGON2_TIME_COST = 1
+    ARGON2_MEMORY_COST = 1024
+    ARGON2_PARALLELISM = 1
 
     @classmethod
     def runtime_settings(cls) -> dict:
@@ -89,6 +121,14 @@ class TestingConfig(BaseConfig):
             "AURA_DB_PATH": None,
             "AURA_TLS": False,
             "SESSION_COOKIE_SECURE": False,
+            "AURA_BASE_URL": "http://127.0.0.1:5000",
+            "AURA_MAIL_BACKEND": "outbox",
+            "AURA_MAIL_OUTBOX_DIR": None,
+            "AURA_MAIL_FROM": "AURA EHR <no-reply@aura.local>",
+            "AURA_SMTP_HOST": "",
+            "AURA_SMTP_PORT": "587",
+            "AURA_SMTP_USERNAME": "",
+            "AURA_SMTP_PASSWORD": "",
         }
 
 
@@ -131,7 +171,15 @@ def validate_config(config: dict) -> None:
             raise ConfigurationError("DEBUG cannot be enabled in assessment.")
         if config.get("AI_EXTERNAL_ENABLED"):
             raise ConfigurationError("External AI inference cannot be enabled in assessment.")
-    if not config.get("AURA_KEY_DIR"):
-        raise ConfigurationError("AURA_KEY_DIR is not configured.")
+    for name in ("AURA_KEY_DIR", "AURA_CHECKPOINT_DIR", "AURA_DB_PATH"):
+        if not config.get(name):
+            raise ConfigurationError(f"{name} is not configured.")
+    if config.get("AURA_MAIL_BACKEND") not in ("outbox", "smtp"):
+        raise ConfigurationError("AURA_MAIL_BACKEND must be 'outbox' or 'smtp'.")
+    if config.get("AURA_MAIL_BACKEND") == "outbox" and not config.get("AURA_MAIL_OUTBOX_DIR"):
+        raise ConfigurationError("AURA_MAIL_OUTBOX_DIR is not configured.")
+    base = str(config.get("AURA_BASE_URL") or "")
+    if not base.startswith(("http://", "https://")) or base.count("/") > 2:
+        raise ConfigurationError("AURA_BASE_URL must be an origin such as http://127.0.0.1:5000")
     if not config.get("WTF_CSRF_ENABLED"):
         raise ConfigurationError("CSRF protection cannot be disabled.")

@@ -1,0 +1,46 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import icon, brand, nav_item %}
+{#- Authenticated application shell (real session required by the deny-by-default guard). -#}
+
+{% block brand %}{{ brand(url_for("clinical.dashboard"), sub="Clinical") }}{% endblock %}
+
+{% block sidebar_nav %}
+<div class="aura-nav-label">Workspace</div>
+{{ nav_item("Overview", "layout-dashboard", url_for("clinical.dashboard"), active=(request.endpoint == "clinical.dashboard")) }}
+{{ nav_item("Patients", "users", unavailable_note="M3") }}
+{{ nav_item("Clinical records", "file-text", unavailable_note="M3") }}
+<div class="aura-nav-label">AURA</div>
+{{ nav_item("AURA Intelligence", "sparkles", unavailable_note="M5") }}
+{{ nav_item("AURA Sentinel", "shield-check", unavailable_note="M4") }}
+<div class="aura-nav-label">Account</div>
+{{ nav_item("Profile", "user", url_for("account.profile"), active=(request.endpoint == "account.profile")) }}
+{{ nav_item("Sessions & activity", "fingerprint", url_for("account.sessions"), active=(request.endpoint == "account.sessions")) }}
+{{ nav_item("Password", "key", url_for("account.change_password"), active=(request.endpoint == "account.change_password")) }}
+{% endblock %}
+
+{% block sidebar_foot %}
+<a class="aura-nav-item" href="{{ url_for('public.home') }}" title="Public site">{{ icon("home") }}<span class="aura-label">Public site</span></a>
+<p class="aura-sidebar-note mt-2 mb-0 px-2">AURA v{{ aura_version }} · synthetic data only</p>
+{% endblock %}
+
+{% block topbar_title %}
+<span class="aura-crumb d-none d-sm-inline">AURA</span>
+<span class="aura-crumb d-none d-sm-inline" aria-hidden="true">/</span>
+<span>{% block page_title %}{% endblock %}</span>
+{% endblock %}
+
+{% block account_menu %}
+<div class="px-2 py-2">
+  <div class="fw-semibold text-body">{{ current_doctor.full_name }}</div>
+  <div class="small text-muted">@{{ current_doctor.username }}</div>
+</div>
+<div class="dropdown-divider"></div>
+<a class="dropdown-item" href="{{ url_for('account.profile') }}">{{ icon("user") }} Profile</a>
+<a class="dropdown-item" href="{{ url_for('account.sessions') }}">{{ icon("fingerprint") }} Sessions & activity</a>
+<a class="dropdown-item" href="{{ url_for('account.change_password') }}">{{ icon("key") }} Change password</a>
+<div class="dropdown-divider"></div>
+<form method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="dropdown-item">{{ icon("logout") }} Sign out</button>
+</form>
+{% endblock %}

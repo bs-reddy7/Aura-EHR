@@ -8,7 +8,7 @@
 .\.venv\Scripts\python.exe -m pip_audit -r requirements.txt   # dependency audit
 ```
 
-Tests never read `.env`, never use real keys and never contact the network. Each test gets a temporary key directory created **explicitly** by the fixture through the same function the `init-keys` CLI uses.
+Tests never read `.env`, never use real keys and never contact the network. Each test gets temporary keys (created through the same function as `init-keys`) and an **explicitly initialized** installation (`create_app(..., mode="init")`) with its own database, checkpoint directory and mail outbox. Attacks are simulated with direct `sqlite3`/file access (`raw_db` fixture). Time-dependent tests shift the application clock (`time_travel` fixture). Concurrency tests use real threads against a file database.
 
 ## Principles
 
@@ -28,9 +28,20 @@ Tests never read `.env`, never use real keys and never contact the network. Each
 | `test_static_hygiene.py` | no `\|safe`/`Markup`/inline scripts, handlers or `style=` in templates; no external URLs loaded; vendored file hashes match `MANIFEST.json` |
 | `test_repo_hygiene.py` | `git check-ignore` covers `.env`, DBs, keys, uploads, outbox, checkpoints |
 
+## Milestone 2 suite (implemented)
+
+`test_m2_hardening.py` covers limiter capacity and atomic hits, normalized and high-cardinality login inputs, forwarded-header spoofing, checkpoint append/fsync and database commit failure, concurrent authentication during checkpoint failure, restart recovery, renewal versus revocation, navigation policy, legacy rejection and separate fresh-install compatibility.
+
+| File | Covers |
+|---|---|
+| `test_m2_registration_confirmation.py` | successful registration (Argon2id hash, digest-only tokens, email in outbox, audit); invalid inputs; password policy; duplicate username and duplicate email generic responses; mass assignment; rate limits; confirmation and resend; concurrent token consumption |
+| `test_m2_login_sessions.py` | server-side session with digest-only storage; cookie flags (and `__Host-`/Secure with TLS); generic invalid-login errors; identical responses + equal Argon2 work for unknown vs wrong password; case-insensitive username; per-IP and per-account (cross-IP) rate limits; **session fixation**; rotation revokes a presented old token; idle, sliding and absolute expiry; logout POST + CSRF only; logout revokes and the stolen cookie is dead; sign out other sessions; cannot revoke another doctor's session (404 + audited); protected GET/POST without a session; forged cookies and client-side flags ignored; **open-redirect** vectors; `next` round trip |
+| `test_m2_password_account.py` | enumeration-resistant forgot-password; reset flow; GET does not consume; reuse, expiry, supersession; weak password does not burn the token; reset **revokes all sessions**; reset token invalid after a password change (credential binding); change requires current password, rotates the session and revokes others; profile field allowlist; email links ignore the Host header; outbox never served; tokens never logged; SMTP backend uses STARTTLS |
+| `test_m2_integrity.py` | canonical vectors, tampering and replay detection including idle and last activity fields, append-only audit, startup verification and recovery, database rollback, and whole-set rollback limitation with external digest |
+
 ## Planned security suite (later milestones)
 
-Authorization sweep over `url_map` (anonymous + cross-doctor, all methods) · ownership tampering · mass assignment · record tampering · **complete record deletion** · **replay of old versions** · **audit truncation** · **checkpoint rollback** (including the documented limit for whole-set rollback without an external digest) · checkpoint crash recovery and torn tail · key handling · **concurrent token consumption** (threads + barrier on a file DB) · **session revocation** and expiry · auth-state tampering · CSRF sweep · **image tampering** and upload failure · **stale and double AI draft approval** · **AI provider failure** (timeout, 5xx, invalid JSON, oversize, bad citations, budget exhausted, concurrent budget reservation) · AI eligibility (spy provider) · output escaping.
+Cross-doctor authorization sweep over `url_map` (all methods) · ownership tampering · clinical mass assignment · record tampering · **complete record deletion** · **replay of old record versions** · **image tampering** and upload failure · **stale and double AI draft approval** · **AI provider failure** (timeout, 5xx, invalid JSON, oversize, bad citations, budget exhausted, concurrent budget reservation) · AI eligibility (spy provider) · output escaping.
 
 ## Manual / browser verification (each milestone)
 

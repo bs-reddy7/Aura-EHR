@@ -1,9 +1,9 @@
 """Operator CLI (privileged operations are CLI-only).
 
-Usage:  python -m app.cli init-keys
-
-Milestone 1 provides only ``init-keys``. Further commands (verify, checkpoint-digest,
-seed-demo, ...) are added in their milestones.
+    python -m app.cli init-keys            create the four keys (new installation only)
+    python -m app.cli init-db              create the database + checkpoint file (new installation only)
+    python -m app.cli verify [--expect D]  read-only integrity verification; exit 1 on fatal findings
+    python -m app.cli checkpoint-digest    print the latest checkpoint digest to retain OUTSIDE this machine
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .config import BaseConfig
+from .config import BaseConfig, ConfigurationError
 from .security.keys import KEY_NAMES, KeyConfigurationError, create_keys
 
 
@@ -41,16 +41,95 @@ def cmd_init_keys(_args: argparse.Namespace) -> int:
         print(f"  {name:<10} fingerprint {fpr}")
     print("Back up this directory separately from the database. Never commit it.")
     print("Restrict access on Windows, e.g.:  icacls \"<dir>\" /inheritance:r /grant:r \"%USERNAME%:(OI)(CI)F\"")
+    print("Next: python -m app.cli init-db")
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def _app(mode: str, env: str | None, overrides: dict | None = None):
+    from . import create_app
+
+    return create_app(env, overrides, mode=mode)
+
+
+def cmd_init_db(args: argparse.Namespace) -> int:
+    try:
+        app = _app("init", args.env, args.overrides)
+    except (ConfigurationError, KeyConfigurationError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    rt = app.extensions["aura_integrity"]
+    print(f"Initialized installation {rt.install_id}")
+    print(f"  database    {app.config['AURA_DB_PATH']}")
+    print(f"  checkpoints {rt.store.path}")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    try:
+        app = _app("verify", args.env, args.overrides)
+    except (ConfigurationError, KeyConfigurationError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    rt = app.extensions["aura_integrity"]
+    result = app.extensions["aura_verification"]
+    print(f"Installation {rt.install_id}")
+    print(f"  audit head      seq {result.head[0]}")
+    print(f"  checkpoints     {result.ckp_n} entries")
+    print(f"  tracked objects {len(result.expected)}")
+    exit_code = 0
+    if args.expect:
+        entries = rt.store.read().entries
+        if any(e.ckp_mac.startswith(args.expect.lower()) for e in entries) and len(args.expect) >= 16:
+            print(f"  expected digest {args.expect[:16]}... FOUND in the checkpoint chain")
+        else:
+            print(f"  expected digest {args.expect[:16]}... NOT FOUND - possible rollback of database and checkpoints")
+            exit_code = 1
+    if not result.findings:
+        print("RESULT: OK - no findings")
+        return exit_code
+    for f in result.findings:
+        print(f"  [{f.severity.upper():6}] {f.code}: {f.target} {f.detail}".rstrip())
+    if result.fatal:
+        print("RESULT: FAILED - the application runs in integrity lockdown until resolved")
+        return 1
+    print("RESULT: OK with object-level findings (affected objects are refused at use)")
+    return exit_code or (1 if any(f.severity == "object" for f in result.findings) else 0)
+
+
+def cmd_checkpoint_digest(args: argparse.Namespace) -> int:
+    try:
+        app = _app("verify", args.env, args.overrides)
+    except (ConfigurationError, KeyConfigurationError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    rt = app.extensions["aura_integrity"]
+    last = rt.store.read().last
+    if last is None:
+        print("No checkpoints yet.")
+        return 1
+    print(f"checkpoint n={last.n} seq={last.seq} ts={last.ts}")
+    print(f"digest {last.ckp_mac}")
+    print("Record this digest outside this machine. Later: python -m app.cli verify --expect <digest>")
+    return 0
+
+
+def main(argv: list[str] | None = None, *, env: str | None = None, overrides: dict | None = None) -> int:
     _load_dotenv()
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="AURA operator CLI")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-keys", help="Create the four keys for a NEW installation (refuses to overwrite)")
+    sub.add_parser("init-db", help="Create the database and checkpoint file for a NEW installation")
+    verify = sub.add_parser("verify", help="Read-only integrity verification")
+    verify.add_argument("--expect", help="a checkpoint digest retained outside this machine")
+    sub.add_parser("checkpoint-digest", help="Print the latest checkpoint digest")
     args = parser.parse_args(argv)
-    handlers = {"init-keys": cmd_init_keys}
+    args.env, args.overrides = env, overrides
+    handlers = {
+        "init-keys": cmd_init_keys,
+        "init-db": cmd_init_db,
+        "verify": cmd_verify,
+        "checkpoint-digest": cmd_checkpoint_digest,
+    }
     return handlers[args.command](args)
 
 
