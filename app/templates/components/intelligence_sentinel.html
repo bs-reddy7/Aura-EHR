@@ -1,0 +1,99 @@
+{#- AURA Intelligence + Sentinel presentation macros (design drafts, ui/intelligence-sentinel).
+    Presentation only: no data access, no routes, no AI output, no verification results.
+    Autoescaping stays on; every value is rendered as escaped text. Styles live in
+    static/css/intelligence-sentinel.css (prefix "ais-"). -#}
+{% from "components/ui.html" import icon %}
+
+{#- Status pill with a text label and icon, so colour is never the only signal.
+    kind: verified | failed | unknown | stale | pending | approved | rejected | expired | lockdown | info -#}
+{% macro status(kind, text, icon_name=None) -%}
+{%- set icons = {
+  "verified": "circle-check", "approved": "circle-check", "failed": "alert-circle",
+  "lockdown": "lock", "stale": "history", "expired": "clock", "rejected": "x",
+  "pending": "clock", "unknown": "dots", "info": "info-circle"
+} -%}
+<span class="aura-pill ais-pill ais-pill-{{ kind }}">{{ icon(icon_name or icons.get(kind, "dots"), "ais-pill-icon") }}{{ text }}</span>
+{%- endmacro %}
+
+{#- Visibly labelled wrapper for fictional layout samples. Content inside is placeholder
+    text describing the slot, never invented clinical data, AI output or results. -#}
+{% macro specimen(label="Design specimen — placeholder text, not AI output or real data") -%}
+<div class="ais-specimen" role="group" aria-label="{{ label }}">
+  <div class="ais-specimen-tag">{{ icon("eye", "aura-icon-sm") }}<span>{{ label }}</span></div>
+  {{ caller() }}
+</div>
+{%- endmacro %}
+
+{#- Label/value list for metadata (provider, timestamps, chain state). items: [(label, value)] -#}
+{% macro meta_list(items, cls="") -%}
+<dl class="ais-meta {{ cls }}">
+  {% for label, value in items %}
+  <div class="ais-meta-row"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+  {% endfor %}
+</dl>
+{%- endmacro %}
+
+{#- Citation chip: (record type, version). Non-interactive in drafts. -#}
+{% macro citation(record, version, flagged=False) -%}
+<span class="ais-cite{% if flagged %} is-flagged{% endif %}">{{ icon("file-text", "aura-icon-sm") }}<span>{{ record }}</span><span class="ais-cite-ver">{{ version }}</span>{% if flagged %}<span class="visually-hidden"> (unsupported citation)</span>{% endif %}</span>
+{%- endmacro %}
+
+{#- One briefing statement with its citations. -#}
+{% macro briefing_item(text, citations=[], unsupported=False) -%}
+<li class="ais-brief-item{% if unsupported %} is-unsupported{% endif %}">
+  <p class="ais-brief-text">{{ text }}</p>
+  <div class="ais-cites">
+    {% for rec, ver in citations %}{{ citation(rec, ver, flagged=unsupported) }}{% endfor %}
+    {% if unsupported %}{{ status("stale", "Unsupported citation", "alert-triangle") }}{% endif %}
+    {% if not citations and not unsupported %}<span class="ais-muted-note">No citation — item would be flagged</span>{% endif %}
+  </div>
+</li>
+{%- endmacro %}
+
+{#- Table with header row only; body comes from caller (empty state, skeleton or rows). -#}
+{% macro table_shell(columns, caption) -%}
+<div class="ais-table-wrap">
+  <table class="aura-table ais-table">
+    <caption class="visually-hidden">{{ caption }}</caption>
+    <thead><tr>{% for col in columns %}<th scope="col">{{ col }}</th>{% endfor %}</tr></thead>
+  </table>
+</div>
+{{ caller() if caller }}
+{%- endmacro %}
+
+{#- Version-history timeline entry. -#}
+{% macro version_item(version, action, author, when, mac_state="unknown", ai_assisted=False, tombstone=False) -%}
+<li class="ais-tl-item{% if tombstone %} is-tombstone{% endif %}">
+  <span class="ais-tl-dot" aria-hidden="true"></span>
+  <div class="ais-tl-body">
+    <div class="ais-tl-head">
+      <span class="ais-tl-ver">{{ version }}</span>
+      <span class="ais-tl-action">{{ action }}</span>
+      {% if ai_assisted %}{{ status("info", "AI-assisted, physician-approved", "sparkles") }}{% endif %}
+      {% if tombstone %}{{ status("unknown", "Signed tombstone", "file-certificate") }}{% endif %}
+    </div>
+    <div class="ais-tl-meta">{{ author }} · {{ when }}</div>
+    <div class="ais-tl-meta">Signature: {% if mac_state == "unknown" %}{{ status("unknown", "Not verified") }}{% else %}{{ status(mac_state, mac_state | capitalize) }}{% endif %}</div>
+  </div>
+</li>
+{%- endmacro %}
+
+{#- Small titled state card used in the "state reference" galleries. -#}
+{% macro state_card(title, description) -%}
+<section class="ais-state card">
+  <header class="ais-state-head">
+    <h3 class="ais-state-title">{{ title }}</h3>
+    <p class="ais-state-desc">{{ description }}</p>
+  </header>
+  <div class="ais-state-body">{{ caller() }}</div>
+</section>
+{%- endmacro %}
+
+{#- Ordered process explanation (e.g. what "Approve and sign" does server-side). -#}
+{% macro steps(items) -%}
+<ol class="ais-steps">
+  {% for title, text in items %}
+  <li><span class="ais-step-title">{{ title }}</span><span class="ais-step-text">{{ text }}</span></li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

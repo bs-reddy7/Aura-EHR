@@ -9,7 +9,7 @@
 
 {% block sidebar_nav %}
 <div class="aura-nav-label">Workspace</div>
-{% for key in ["overview", "patients", "records", "appointments"] %}
+{% for key in ["overview", "patients", "intake", "anatomy", "records", "appointments"] %}
   {% set s = preview_sections[key] %}
   <a class="aura-nav-item" href="{{ url_for('dev_preview.section', name=key) }}"{% if active == key %} aria-current="page"{% endif %} title="{{ s.title }}">{{ icon(s.icon) }}<span class="aura-label">{{ s.title }}</span></a>
 {% endfor %}

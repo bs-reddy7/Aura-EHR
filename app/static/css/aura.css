@@ -403,7 +403,11 @@ hr { border-color: var(--aura-border); opacity: 1; }
   border-bottom: 1px solid var(--aura-border);
 }
 .aura-public-header .navbar { min-height: 60px; padding: 0; background: transparent; border: 0; box-shadow: none; }
-.aura-public-nav .nav-link { color: var(--aura-text-muted); font-weight: 500; font-size: .875rem; padding: .5rem .75rem !important; border-radius: var(--aura-radius); }
+.aura-public-nav .nav-link { color: var(--aura-text-muted); font-weight: 500; font-size: .875rem; padding: .5rem .75rem !important; border-radius: var(--aura-radius); white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .aura-public-nav { margin-inline: .75rem !important; }
+  .aura-public-nav .nav-link { padding: .5rem .5rem !important; }
+}
 .aura-public-nav .nav-link:hover { color: var(--aura-text); }
 .aura-public-nav .nav-link.active { color: var(--aura-text); background: var(--aura-surface-muted); }
 .aura-navbar-toggler { border: 1px solid var(--aura-border); border-radius: var(--aura-radius); padding: .375rem; color: var(--aura-text); background: transparent; }

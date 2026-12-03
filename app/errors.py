@@ -13,6 +13,7 @@ MESSAGES = {
     404: ("Page not found", "The page you requested does not exist or is not available to you."),
     405: ("Method not allowed", "This action is not supported for this page."),
     413: ("Request too large", "The submitted data exceeds the allowed size."),
+    414: ("Address too long", "The page address is too long to be processed."),
     429: ("Too many requests", "Please wait a moment before trying again."),
     500: ("Something went wrong", "An unexpected error occurred. No details are shown for security reasons."),
 }

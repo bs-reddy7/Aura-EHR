@@ -1,0 +1,104 @@
+/* =========================================================================
+   AURA public-site motion layer ("mo-" prefix), loaded by layouts/public.html.
+   Medical theme: ECG scroll progress, heartbeat section dividers, floating medical
+   graphics with parallax, scroll reveals, 3D card tilt and page transitions.
+   Decorative only; everything is off for prefers-reduced-motion. CSP-safe: JS only
+   sets classes and CSS custom properties.
+   ========================================================================= */
+
+/* ---------- page transitions (cross-document View Transitions; ignored where unsupported) ---------- */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: mo-page-out .22s ease both; }
+::view-transition-new(root) { animation: mo-page-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes mo-page-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes mo-page-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- ECG scroll progress under the header ---------- */
+.mo-progress {
+  position: fixed; left: 0; right: 0; top: 60px; height: 16px; z-index: 1019; pointer-events: none;
+  opacity: .9;
+}
+.mo-progress svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mo-progress-trace {
+  fill: none; stroke: var(--aura-accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; /* motion.js draws it as you scroll */
+  filter: drop-shadow(0 0 3px rgb(var(--aura-accent-rgb) / .8));
+}
+.mo-progress-base { fill: none; stroke: rgb(var(--aura-accent-rgb) / .12); stroke-width: 1; }
+
+/* ---------- floating medical graphics (background) ---------- */
+.mo-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.mo-float {
+  position: absolute; color: var(--aura-accent); opacity: .09;
+  transform: translate3d(0, calc(var(--mo-y, 0) * var(--k, .1) * -1px), 0);
+  will-change: transform;
+}
+[data-bs-theme="dark"] .mo-float { opacity: .14; }
+.mo-float > svg { display: block; width: var(--size, 56px); height: var(--size, 56px); animation: mo-drift var(--dur, 14s) ease-in-out infinite alternate; }
+.mo-f1 { left: 4%; top: 18%; --k: .08; --size: 64px; --dur: 13s; }
+.mo-f2 { left: 88%; top: 12%; --k: .16; --size: 48px; --dur: 17s; color: #e11d48; }
+.mo-f3 { left: 78%; top: 52%; --k: .1; --size: 72px; --dur: 15s; }
+.mo-f4 { left: 10%; top: 66%; --k: .2; --size: 44px; --dur: 12s; color: #7c3aed; }
+.mo-f5 { left: 50%; top: 82%; --k: .12; --size: 52px; --dur: 19s; color: #0891b2; }
+.mo-f6 { left: 92%; top: 84%; --k: .22; --size: 40px; --dur: 11s; color: #e11d48; }
+.mo-f7 { left: 30%; top: 35%; --k: .06; --size: 36px; --dur: 16s; color: #0891b2; }
+.mo-f8 { left: 62%; top: 26%; --k: .14; --size: 42px; --dur: 18s; color: #7c3aed; }
+@keyframes mo-drift {
+  from { transform: translate3d(-8px, 6px, 0) rotate(-8deg); }
+  to { transform: translate3d(10px, -12px, 0) rotate(10deg); }
+}
+.mo-cell-outer { fill: currentColor; opacity: .9; }
+.mo-cell-inner { fill: var(--aura-bg); opacity: .55; }
+.mo-dna path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+
+/* ---------- heartbeat dividers between sections ---------- */
+.aura-section { position: relative; }
+.aura-section + .aura-section { border-top: 0; }
+.aura-section + .aura-section::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 28px; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 28'%3E%3Cpath d='M0 14 H70 L78 14 L84 4 L92 24 L100 9 L106 14 H240' fill='none' stroke='%23059669' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 240px 28px; background-repeat: repeat-x;
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  opacity: .55; animation: mo-sweep 3.2s linear infinite;
+}
+@keyframes mo-sweep { to { background-position-x: 240px; } }
+
+/* ---------- hero: pulse rings + heartbeat ---------- */
+.aura-hero { position: relative; overflow: hidden; isolation: isolate; }
+.aura-hero::before, .aura-hero::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; border-radius: 50%;
+  right: -120px; top: 50%; width: 520px; height: 520px; margin-top: -260px;
+  border: 2px solid rgb(var(--aura-accent-rgb) / .25);
+  animation: mo-pulse-ring 3.6s cubic-bezier(.2, .6, .3, 1) infinite;
+}
+.aura-hero::after { animation-delay: 1.8s; }
+@keyframes mo-pulse-ring {
+  0% { transform: scale(.55); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+@media (max-width: 767.98px) { .aura-hero::before, .aura-hero::after { right: -260px; } }
+
+/* ---------- scroll reveals (only when JS is active) ---------- */
+.mo-js .mo-reveal { opacity: 0; transform: translate3d(0, 24px, 0) scale(.985); transition: opacity .6s ease, transform .7s cubic-bezier(.2, .8, .2, 1); transition-delay: var(--mo-d, 0s); }
+.mo-js .mo-reveal.is-in { opacity: 1; transform: none; }
+
+/* ---------- feature cards: 3D tilt + pulsing icon ---------- */
+.aura-feature { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.aura-feature:hover { box-shadow: var(--aura-shadow-md), 0 0 0 1px rgb(var(--aura-accent-rgb) / .25); }
+.aura-feature:hover .aura-feature-icon { animation: mo-beat 1s ease-in-out infinite; }
+@keyframes mo-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(.96); } 45% { transform: scale(1.1); } }
+
+/* The journey page has its own scene animation. */
+.jx-page .mo-bg, .jx-page .mo-progress { display: none; }
+
+/* ---------- reduced motion: static, no transitions ---------- */
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  .mo-float > svg, .aura-section + .aura-section::before, .aura-hero::before, .aura-hero::after,
+  .aura-feature:hover .aura-feature-icon { animation: none !important; }
+  .mo-float { transform: none; }
+  .mo-js .mo-reveal { opacity: 1; transform: none; transition: none; }
+  .aura-feature { transform: none; }
+  .aura-hero::before, .aura-hero::after { opacity: .5; transform: scale(.9); }
+}

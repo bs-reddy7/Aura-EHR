@@ -1,33 +1,204 @@
 {% extends "dev_preview/_layout.html" %}
-{% from "components/ui.html" import icon, page_header, empty_state, alert, pill %}
+{% from "components/ui.html" import icon, page_header, empty_state, alert, pill, button, skeleton_rows %}
+{% from "components/intelligence_sentinel.html" import status, specimen, meta_list, table_shell, version_item, state_card %}
+
+{% block vendor_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/intelligence-sentinel.css') }}">{% endblock %}
 
 {% block content %}
-{{ page_header("AURA Sentinel", "Integrity verification and audit history for your own patients and actions.") }}
+{{ page_header("AURA Sentinel", "Integrity verification and audit history for your own patients and actions.", eyebrow="Audit and integrity") }}
 
-<div class="mb-4">
-  {{ alert("warning", "No verification has run", "The integrity layer (signed record versions, audit chain, checkpoints and reconciliation) is implemented in Milestone 3. No integrity results exist, so none are shown.") }}
-</div>
+{# ---------------- Integrity status (honest: nothing has run) ---------------- #}
+<section class="card ais-integrity" aria-labelledby="integrity-title">
+  <div class="ais-integrity-main">
+    <span class="ais-integrity-icon">{{ icon("shield-check", "aura-icon-lg") }}</span>
+    <div>
+      <div class="ais-integrity-top">
+        <h2 class="ais-integrity-title" id="integrity-title">Integrity status</h2>
+        {{ status("unknown", "Never verified") }}
+      </div>
+      <p class="ais-integrity-text">No verification result exists. Signed record versions, the audit chain, checkpoints and reconciliation arrive in Milestone 3, so nothing is shown as verified.</p>
+    </div>
+  </div>
+  {{ meta_list([
+    ("Last verification", "—"),
+    ("Audit chain", "Unknown"),
+    ("Checkpoints", "Unknown"),
+    ("Writes", "Unknown"),
+  ], cls="ais-meta-grid ais-integrity-meta") }}
+</section>
 
-<div class="row g-3 mb-4">
-  {% for label, ic in [("Last verification", "clock"), ("Records verified", "circle-check"), ("Withheld records", "alert-triangle"), ("Missing-record detections", "database")] %}
+<div class="row g-3 my-1">
+  {% for label, ic in [("Records verified", "circle-check"), ("Withheld records", "alert-triangle"), ("Missing-record detections", "database"), ("Audit events", "history")] %}
   <div class="col-sm-6 col-xl-3">
     <div class="card aura-stat">
       <div class="aura-stat-label"><span>{{ label }}</span>{{ icon(ic, "aura-icon-sm") }}</div>
       <div class="aura-stat-value" aria-label="No data">—</div>
-      <div class="aura-stat-note">Not implemented</div>
+      <div class="aura-stat-note">No data — Milestone 3</div>
     </div>
   </div>
   {% endfor %}
 </div>
 
-<section class="card">
-  <header class="card-header d-flex justify-content-between align-items-center">
-    <div><h2 class="card-title">Your audit events</h2><p class="card-subtitle mb-0">Only events where you are the actor or the owning doctor</p></div>
-    {{ pill("Empty state", "neutral") }}
-  </header>
-  <table class="aura-table">
-    <thead><tr><th scope="col">Time</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Outcome</th></tr></thead>
-  </table>
-  {{ empty_state("shield-check", "No audit events", "Audit events are recorded from Milestone 3 onwards.") }}
-</section>
+<ul class="nav aura-tabs ais-tabs mt-3" role="tablist" aria-label="Sentinel views">
+  <li class="nav-item" role="presentation"><button class="nav-link active" id="tab-audit" data-bs-toggle="tab" data-bs-target="#pane-audit" type="button" role="tab" aria-controls="pane-audit" aria-selected="true">{{ icon("history", "aura-icon-sm") }} Audit events</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-withheld" data-bs-toggle="tab" data-bs-target="#pane-withheld" type="button" role="tab" aria-controls="pane-withheld" aria-selected="false" tabindex="-1">{{ icon("alert-triangle", "aura-icon-sm") }} Withheld records</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-versions" data-bs-toggle="tab" data-bs-target="#pane-versions" type="button" role="tab" aria-controls="pane-versions" aria-selected="false" tabindex="-1">{{ icon("file-certificate", "aura-icon-sm") }} Version history</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-checkpoints" data-bs-toggle="tab" data-bs-target="#pane-checkpoints" type="button" role="tab" aria-controls="pane-checkpoints" aria-selected="false" tabindex="-1">{{ icon("fingerprint", "aura-icon-sm") }} Checkpoints</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-sstates" data-bs-toggle="tab" data-bs-target="#pane-sstates" type="button" role="tab" aria-controls="pane-sstates" aria-selected="false" tabindex="-1">{{ icon("layout-dashboard", "aura-icon-sm") }} State reference</button></li>
+</ul>
+
+<div class="tab-content ais-tab-content">
+  {# ---------------- Audit events ---------------- #}
+  <div class="tab-pane fade show active" id="pane-audit" role="tabpanel" aria-labelledby="tab-audit" tabindex="0">
+    <section class="card">
+      <header class="card-header ais-card-head">
+        <div>
+          <h2 class="card-title">Your audit events</h2>
+          <p class="card-subtitle mb-0">Only events where you are the actor or the owning doctor</p>
+        </div>
+        {{ pill("Empty state", "neutral") }}
+      </header>
+      <div class="ais-toolbar" role="search" aria-label="Filter audit events">
+        <div class="ais-toolbar-field ais-toolbar-search">
+          <label class="visually-hidden" for="audit-search">Search audit events</label>
+          {{ icon("search", "aura-icon-sm ais-input-icon") }}
+          <input id="audit-search" class="form-control" type="search" placeholder="Search by patient or target" disabled aria-describedby="audit-filter-hint">
+        </div>
+        <div class="ais-toolbar-field">
+          <label class="visually-hidden" for="audit-action">Action</label>
+          <select id="audit-action" class="form-select" disabled aria-describedby="audit-filter-hint">
+            <option>All actions</option>
+          </select>
+        </div>
+        <div class="ais-toolbar-field">
+          <label class="visually-hidden" for="audit-outcome">Outcome</label>
+          <select id="audit-outcome" class="form-select" disabled aria-describedby="audit-filter-hint">
+            <option>All outcomes</option>
+          </select>
+        </div>
+        <span class="ais-muted-note" id="audit-filter-hint">Filters disabled — no audit data yet.</span>
+      </div>
+      {% call table_shell(["Time (UTC)", "Action", "Target", "Patient", "Outcome", "Chain"], "Your audit events") %}
+        {{ empty_state("history", "No audit events", "Audit events are recorded from Milestone 3 onwards. Each event will be linked into a signed chain.") }}
+      {% endcall %}
+      <footer class="card-footer ais-actions">
+        <span class="ais-muted-note">Showing 0 events</span>
+        <div class="ais-actions-buttons">
+          {{ button("Previous", "outline", disabled=True, disabled_reason="No data") }}
+          {{ button("Next", "outline", disabled=True, disabled_reason="No data") }}
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  {# ---------------- Withheld records ---------------- #}
+  <div class="tab-pane fade" id="pane-withheld" role="tabpanel" aria-labelledby="tab-withheld" tabindex="0">
+    <section class="card">
+      <header class="card-header ais-card-head">
+        <div>
+          <h2 class="card-title">Withheld records</h2>
+          <p class="card-subtitle mb-0">Records that failed verification or whose ownership could not be established</p>
+        </div>
+        {{ pill("Empty state", "neutral") }}
+      </header>
+      <div class="card-body pb-0">
+        {{ alert("info", "Why records are withheld", "A record that cannot be authenticated is not shown with a warning. It is withheld, audited and made read-only until the operator investigates.") }}
+      </div>
+      {% call table_shell(["Record", "Patient", "Detected (UTC)", "Reason", "Status"], "Withheld records") %}
+        {{ empty_state("shield-lock", "Nothing to show yet", "Integrity verification is not implemented (Milestone 3). An empty list here is not a clean result.") }}
+      {% endcall %}
+    </section>
+  </div>
+
+  {# ---------------- Version history ---------------- #}
+  <div class="tab-pane fade" id="pane-versions" role="tabpanel" aria-labelledby="tab-versions" tabindex="0">
+    <section class="card">
+      <header class="card-header ais-card-head">
+        <div>
+          <h2 class="card-title">Version history</h2>
+          <p class="card-subtitle mb-0">Every change is a new signed version. Nothing is overwritten; deletion is a signed tombstone.</p>
+        </div>
+        {{ pill("Layout only", "neutral") }}
+      </header>
+      <div class="card-body">
+        {% call specimen("Design specimen — placeholder entries, not real versions or results") %}
+          <ol class="ais-timeline">
+            {{ version_item("v—", "Deleted", "Author name", "Timestamp (UTC)", tombstone=True) }}
+            {{ version_item("v—", "Updated", "Author name", "Timestamp (UTC)", ai_assisted=True) }}
+            {{ version_item("v—", "Created", "Author name", "Timestamp (UTC)") }}
+          </ol>
+        {% endcall %}
+        <p class="ais-muted-note mt-3">Signature status appears only after a real verification. Until then each version shows “Not verified”.</p>
+      </div>
+    </section>
+  </div>
+
+  {# ---------------- Checkpoints ---------------- #}
+  <div class="tab-pane fade" id="pane-checkpoints" role="tabpanel" aria-labelledby="tab-checkpoints" tabindex="0">
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <section class="card h-100">
+          <header class="card-header ais-card-head">
+            <div>
+              <h2 class="card-title">Latest checkpoint</h2>
+              <p class="card-subtitle mb-0">A signed snapshot of the audit chain, written after every change</p>
+            </div>
+            {{ status("unknown", "No checkpoint") }}
+          </header>
+          <div class="card-body ais-stack">
+            {{ meta_list([
+              ("Sequence", "—"),
+              ("Written (UTC)", "—"),
+              ("Checkpoint digest", "—"),
+            ]) }}
+            <p class="ais-muted-note mb-0">The digest will be shown here so you can compare it with a copy you keep somewhere else.</p>
+          </div>
+        </section>
+      </div>
+      <div class="col-lg-5">
+        <section class="card h-100">
+          <header class="card-header"><h2 class="card-title">Limit you should know about</h2></header>
+          <div class="card-body ais-stack">
+            <p class="ais-body-text mb-0">If someone restores an older copy of <strong>both</strong> the database and the checkpoint file, every signature still verifies. AURA cannot detect that on its own.</p>
+            <p class="ais-body-text mb-0">The operator closes this gap by writing down the latest digest somewhere off this machine and checking it later:</p>
+            <pre class="ais-code"><code>python -m app.cli checkpoint-digest
+python -m app.cli verify --expect &lt;digest&gt;</code></pre>
+            <p class="ais-muted-note mb-0">Operator commands, Milestone 3. They cannot be run from this page.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  {# ---------------- State reference ---------------- #}
+  <div class="tab-pane fade" id="pane-sstates" role="tabpanel" aria-labelledby="tab-sstates" tabindex="0">
+    {{ alert("info", "State reference", "Badges and banners Sentinel will use once verification exists. They are not attached to any record and say nothing about this installation.") }}
+
+    <section class="card mt-3">
+      <header class="card-header"><h2 class="card-title">Verification badges</h2></header>
+      <ul class="ais-legend">
+        <li>{{ status("verified", "Verified") }}<span>Signature and ownership checked against the audit chain and checkpoints at the time shown.</span></li>
+        <li>{{ status("failed", "Failed — withheld") }}<span>Could not be authenticated, or ownership could not be established. Not shown, audited, read-only.</span></li>
+        <li>{{ status("stale", "Replay or rollback") }}<span>An older version was restored, or a record or history is missing.</span></li>
+        <li>{{ status("unknown", "Not verified") }}<span>No verification result exists yet. Never shown as verified.</span></li>
+        <li>{{ status("lockdown", "Lockdown") }}<span>An inconsistency was found. Writes are blocked until the operator investigates.</span></li>
+      </ul>
+    </section>
+
+    <div class="ais-state-grid mt-3">
+      {% call state_card("Lockdown banner", "Shown on every page when integrity lockdown is active.") %}
+        {{ alert("danger", "Integrity lockdown — writes are blocked", "AURA found data it could not verify. You can still read verified records. Contact the operator; nothing is repaired automatically.") }}
+      {% endcall %}
+      {% call state_card("Loading", "While audit events load.") %}
+        {{ skeleton_rows(2, "Loading audit events") }}
+      {% endcall %}
+      {% call state_card("Error", "The audit view could not be loaded.") %}
+        {{ alert("danger", "Audit events could not be loaded", "This does not mean your records are affected. Reload the page; if it persists, contact the operator.") }}
+      {% endcall %}
+      {% call state_card("Partial check", "Verification ran but skipped something.") %}
+        {{ alert("warning", "Verification incomplete", "Some checks did not finish, so the result is unknown rather than verified.") }}
+      {% endcall %}
+    </div>
+  </div>
+</div>
 {% endblock %}

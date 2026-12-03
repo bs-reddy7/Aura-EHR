@@ -5,9 +5,28 @@
   ("public.home", "Home"),
   ("public.about_ehr", "About EHR"),
   ("public.about", "About AURA"),
+  ("public.journey", "Journey"),
 ] %}
 
 {% block body %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
+{# Decorative medical motion layer (static/css/motion.css, static/js/motion.js). #}
+<div class="mo-progress" aria-hidden="true">
+  <svg viewBox="0 0 1200 16" preserveAspectRatio="none" focusable="false">
+    <path class="mo-progress-base" d="M0 8 H1200"/>
+    <path class="mo-progress-trace" pathLength="1" d="M0 8 H140 l6 -5 l6 10 l6 -5 H300 l8 0 l5 -7 l7 14 l6 -10 l4 3 H520 l6 -5 l6 10 l6 -5 H700 l8 0 l5 -7 l7 14 l6 -10 l4 3 H920 l6 -5 l6 10 l6 -5 H1080 l8 0 l5 -7 l7 14 l6 -10 l4 3 H1200"/>
+  </svg>
+</div>
+<div class="mo-bg" aria-hidden="true">
+  <span class="mo-float mo-f1">{{ icon("heartbeat") }}</span>
+  <span class="mo-float mo-f2"><svg viewBox="0 0 48 48" focusable="false"><ellipse class="mo-cell-outer" cx="24" cy="24" rx="20" ry="14"/><ellipse class="mo-cell-inner" cx="24" cy="24" rx="10" ry="5"/></svg></span>
+  <span class="mo-float mo-f3">{{ icon("stethoscope") }}</span>
+  <span class="mo-float mo-f4"><svg class="mo-dna" viewBox="0 0 48 48" focusable="false"><path d="M14 4 C34 14 14 34 34 44"/><path d="M34 4 C14 14 34 34 14 44"/><path d="M18 12 H30 M17 24 H31 M18 36 H30"/></svg></span>
+  <span class="mo-float mo-f5">{{ icon("pill") }}</span>
+  <span class="mo-float mo-f6"><svg viewBox="0 0 48 48" focusable="false"><ellipse class="mo-cell-outer" cx="24" cy="24" rx="20" ry="14"/><ellipse class="mo-cell-inner" cx="24" cy="24" rx="10" ry="5"/></svg></span>
+  <span class="mo-float mo-f7">{{ icon("flask") }}</span>
+  <span class="mo-float mo-f8">{{ icon("brain") }}</span>
+</div>
 <header class="aura-public-header">
   <nav class="navbar navbar-expand-md container-xl" aria-label="Main">
     {{ brand(url_for("public.home")) }}
@@ -48,4 +67,5 @@
     </nav>
   </div>
 </footer>
+<script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
 {% endblock %}

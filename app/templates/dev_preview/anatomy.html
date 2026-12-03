@@ -1,0 +1,94 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, pill %}
+
+{% block vendor_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/intake.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/explorer.css') }}">
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/explorer.js') }}"></script>{% endblock %}
+
+{% block content %}
+{% call page_header("Anatomy explorer", "Explore the body system by system in 3D. Hover to name a structure, click it for a short description, its SNOMED CT body site and related ICD-10-GM codes.", eyebrow="Body systems · 3D") %}
+  {{ pill("Educational model", "neutral") }}
+{% endcall %}
+
+<div class="ax-grid" data-ax>
+  {# ---------------- systems + parts list (the accessible way to explore) ---------------- #}
+  <section class="card ax-side" aria-labelledby="ax-systems-title">
+    <div class="card-body">
+      <h2 class="ax-h" id="ax-systems-title">Body systems</h2>
+      <div class="ax-systems" role="group" aria-label="Show body systems">
+        {% for s in systems %}
+        <button type="button" class="ax-system" data-ax-system="{{ s.id }}" aria-pressed="{{ 'true' if s.id == 'muscular' else 'false' }}">
+          <span class="ax-dot ax-dot-{{ s.id }}" aria-hidden="true"></span>{{ s.label }}
+        </button>
+        {% endfor %}
+      </div>
+      <div class="ax-toggles">
+        <label class="ax-switch"><input type="checkbox" data-ax-skin checked> Show skin outline</label>
+      </div>
+
+      <label class="form-label mt-3" for="ax-search">Find a structure</label>
+      <input id="ax-search" class="form-control" type="search" placeholder="e.g. femur, aorta, liver" autocomplete="off" data-ax-search aria-describedby="ax-search-hint">
+      <p class="form-hint" id="ax-search-hint">Selecting a structure also switches on its system.</p>
+
+      <div class="ax-list" data-ax-list>
+        {% for s in systems %}
+        <div class="ax-list-group" data-ax-group="{{ s.id }}">
+          <h3 class="ax-list-title"><span class="ax-dot ax-dot-{{ s.id }}" aria-hidden="true"></span>{{ s.label }}</h3>
+          <ul>
+            {% for p in parts if p.system == s.id %}
+            <li><button type="button" class="ax-part" data-ax-part="{{ p.id }}">{{ p.name }}</button></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {# ---------------- 3D stage ---------------- #}
+  <section class="ix-twin ax-viewer" aria-labelledby="ax-viewer-title">
+    <header class="ix-twin-head">
+      <div>
+        <h2 class="ix-twin-title" id="ax-viewer-title">{{ icon("activity", "aura-icon-sm") }} 3D anatomy</h2>
+        <p class="ix-twin-sub">Drag to rotate · arrow keys and + / − on the model · click to select.</p>
+      </div>
+      <span class="ix-badge">3D · WebGL</span>
+    </header>
+    <div class="ix-stage ax-stage" data-ax-stage tabindex="0" role="img" aria-label="3D anatomical model showing the muscular system." aria-describedby="ax-help">
+      <div class="ax-tip" data-ax-tip hidden></div>
+      <noscript><p class="ix-stage-msg">The 3D model needs JavaScript. Use the list to explore.</p></noscript>
+    </div>
+    <p class="visually-hidden" id="ax-help">Use the list of structures beside the model for keyboard and screen reader access.</p>
+    <div class="ix-toolbar" role="toolbar" aria-label="Model view">
+      <button type="button" class="ix-tool" data-ax-view="front" aria-pressed="true">Front</button>
+      <button type="button" class="ix-tool" data-ax-view="back" aria-pressed="false">Back</button>
+      <button type="button" class="ix-tool" data-ax-view="left" aria-pressed="false">Left</button>
+      <button type="button" class="ix-tool" data-ax-view="right" aria-pressed="false">Right</button>
+      <span class="ix-tool-sep" aria-hidden="true"></span>
+      <button type="button" class="ix-tool" data-ax-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" class="ix-tool" data-ax-zoom="out" aria-label="Zoom out">−</button>
+      <button type="button" class="ix-tool" data-ax-spin aria-pressed="false">Auto-rotate</button>
+      <button type="button" class="ix-tool" data-ax-reset>Reset</button>
+    </div>
+  </section>
+
+  {# ---------------- details ---------------- #}
+  <section class="card ax-info" aria-labelledby="ax-info-title" aria-live="polite" data-ax-info>
+    <div class="card-body">
+      <div class="aura-eyebrow" data-ax-info-system>Select a structure</div>
+      <h2 class="ax-info-title" id="ax-info-title" data-ax-info-name>Nothing selected</h2>
+      <p class="ax-info-text" data-ax-info-text>Click a structure on the model or pick one from the list to read about it.</p>
+      <dl class="ax-codes" data-ax-info-codes hidden>
+        <div><dt>SNOMED CT body site</dt><dd data-ax-info-snomed>—</dd></div>
+        <div><dt>Related ICD-10-GM</dt><dd><ul class="ax-icd" data-ax-info-icd></ul></dd></div>
+      </dl>
+      <a class="btn btn-outline mt-3" href="{{ url_for('dev_preview.intake') }}" data-ax-intake hidden>{{ icon("user-plus") }}<span>Use this body site in an intake</span></a>
+      <p class="ax-note">Educational summaries written for AURA. Not a clinical reference; the model is stylised.</p>
+    </div>
+  </section>
+</div>
+
+<script type="application/json" id="anatomy-data">{{ anatomy_data | tojson }}</script>
+{% endblock %}

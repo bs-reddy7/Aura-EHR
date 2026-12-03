@@ -13,6 +13,7 @@ from .extensions import csrf
 from .security.access_policy import register_access_guard
 from .security.headers import register_security_headers
 from .security.keys import load_keys
+from .security.request_guard import register_request_guard
 
 __version__ = "0.1.0-m1"
 
@@ -55,6 +56,7 @@ def create_app(env: str | None = None, overrides: dict[str, Any] | None = None) 
 
         app.register_blueprint(dev_preview_bp)
 
+    register_request_guard(app)  # must run before the access guard
     register_access_guard(app)
     register_security_headers(app)
     register_error_handlers(app)

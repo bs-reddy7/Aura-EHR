@@ -1,55 +1,219 @@
 {% extends "dev_preview/_layout.html" %}
-{% from "components/ui.html" import icon, page_header, empty_state, alert, pill, button %}
+{% from "components/ui.html" import icon, page_header, empty_state, alert, pill, button, skeleton_rows %}
+{% from "components/intelligence_sentinel.html" import status, specimen, meta_list, citation, briefing_item, table_shell, state_card, steps %}
+
+{% block vendor_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/intelligence-sentinel.css') }}">{% endblock %}
 
 {% block content %}
-{{ page_header("AURA Intelligence", "Briefings, record-grounded questions and documentation drafts. AI output is untrusted until a physician approves it.") }}
+{% call page_header("AURA Intelligence", "Briefings, record-grounded questions and documentation drafts. AI output is untrusted until a physician reviews and approves it.", eyebrow="Patient-scoped assistant") %}
+  {{ button("Generate briefing", "outline", icon_name="sparkles", disabled=True, disabled_reason="Not implemented — Milestone 5") }}
+  {{ button("Request draft", "primary", icon_name="notes", disabled=True, disabled_reason="Not implemented — Milestone 5") }}
+{% endcall %}
+
+<div class="ais-policy" role="list" aria-label="AI policy summary">
+  <div class="ais-policy-item" role="listitem">
+    <span class="ais-policy-icon">{{ icon("server") }}</span>
+    <div class="ais-policy-copy"><div class="ais-policy-label">Provider</div><div class="ais-policy-value">Not connected</div></div>
+    {{ status("unknown", "Milestone 5") }}
+  </div>
+  <div class="ais-policy-item" role="listitem">
+    <span class="ais-policy-icon">{{ icon("lock") }}</span>
+    <div class="ais-policy-copy"><div class="ais-policy-label">External inference</div><div class="ais-policy-value">Off by default</div></div>
+    {{ status("info", "Curated data only") }}
+  </div>
+  <div class="ais-policy-item" role="listitem">
+    <span class="ais-policy-icon">{{ icon("user-shield") }}</span>
+    <div class="ais-policy-copy"><div class="ais-policy-label">Record writes</div><div class="ais-policy-value">Only after your approval</div></div>
+    {{ status("info", "Physician-signed") }}
+  </div>
+</div>
 
 <div class="aura-split">
-  <div class="d-grid gap-3">
-    <section class="card">
-      <header class="card-header d-flex justify-content-between align-items-center">
-        <div><h2 class="card-title">Draft review</h2><p class="card-subtitle mb-0">Side-by-side review of a draft and the record versions it cites</p></div>
-        {{ pill("Layout only", "neutral") }}
-      </header>
-      <div class="card-body">
-        <div class="row g-3">
-          <div class="col-md-7">
-            <div class="aura-eyebrow">Draft (editable before approval)</div>
-            <div class="aura-placeholder-block">Draft text area — no content. Generated drafts arrive in Milestone 5.</div>
+  <div class="ais-main">
+    <ul class="nav aura-tabs ais-tabs" role="tablist" aria-label="Intelligence views">
+      <li class="nav-item" role="presentation"><button class="nav-link active" id="tab-briefing" data-bs-toggle="tab" data-bs-target="#pane-briefing" type="button" role="tab" aria-controls="pane-briefing" aria-selected="true">{{ icon("sparkles", "aura-icon-sm") }} Briefing</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="tab-review" data-bs-toggle="tab" data-bs-target="#pane-review" type="button" role="tab" aria-controls="pane-review" aria-selected="false" tabindex="-1">{{ icon("notes", "aura-icon-sm") }} Draft review</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="tab-queue" data-bs-toggle="tab" data-bs-target="#pane-queue" type="button" role="tab" aria-controls="pane-queue" aria-selected="false" tabindex="-1">{{ icon("inbox", "aura-icon-sm") }} Drafts</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="tab-states" data-bs-toggle="tab" data-bs-target="#pane-states" type="button" role="tab" aria-controls="pane-states" aria-selected="false" tabindex="-1">{{ icon("layout-dashboard", "aura-icon-sm") }} State reference</button></li>
+    </ul>
+
+    <div class="tab-content ais-tab-content">
+      {# ---------------- Briefing ---------------- #}
+      <div class="tab-pane fade show active" id="pane-briefing" role="tabpanel" aria-labelledby="tab-briefing" tabindex="0">
+        <section class="card">
+          <header class="card-header ais-card-head">
+            <div>
+              <h2 class="card-title">Patient briefing</h2>
+              <p class="card-subtitle mb-0">A short summary of verified, owned records, with a source for every statement</p>
+            </div>
+            {{ pill("Layout only", "neutral") }}
+          </header>
+          <div class="card-body ais-stack">
+            {% call specimen() %}
+              {{ meta_list([
+                ("Provider", "Provider label (e.g. “Demo provider — not AI”)"),
+                ("Generated", "—"),
+                ("Context used", "— of 12,000 characters"),
+                ("Records in context", "—"),
+              ], cls="ais-meta-grid") }}
+              <ul class="ais-brief">
+                {{ briefing_item("First briefing statement. Shown as plain text, never as HTML.", [("Record type", "v—"), ("Record type", "v—")]) }}
+                {{ briefing_item("Second statement with a single cited record version.", [("Record type", "v—")]) }}
+                {{ briefing_item("A statement whose citation was not in the context sent for this request is flagged, not hidden.", [("Record type", "v—")], unsupported=True) }}
+              </ul>
+              <p class="ais-truncation">{{ icon("info-circle", "aura-icon-sm") }}<span>When the context limit is reached, older entries are left out and this line says how many.</span></p>
+            {% endcall %}
+            {% call alert("info", "Citations show where to look") %}
+              <p>A valid citation means the statement points to a record version that was in the context. It does not prove the statement is correct. Check the source before you rely on it.</p>
+            {% endcall %}
           </div>
-          <div class="col-md-5">
-            <div class="aura-eyebrow">Cited sources</div>
-            <div class="aura-placeholder-block">Cited record versions. Valid citations show where to look — they do not prove a statement is correct.</div>
+        </section>
+      </div>
+
+      {# ---------------- Draft review ---------------- #}
+      <div class="tab-pane fade" id="pane-review" role="tabpanel" aria-labelledby="tab-review" tabindex="0">
+        <section class="card">
+          <header class="card-header ais-card-head">
+            <div>
+              <h2 class="card-title">Draft review</h2>
+              <p class="card-subtitle mb-0">Edit the draft beside the record versions it cites, then approve or reject it</p>
+            </div>
+            <div class="ais-head-pills">{{ status("pending", "Pending review") }}{{ pill("Layout only", "neutral") }}</div>
+          </header>
+          <div class="card-body ais-review">
+            <div class="ais-review-grid">
+              <div>
+                <label class="form-label" for="draft-body">Draft note (editable before approval)</label>
+                <textarea id="draft-body" class="form-control ais-draft" rows="10" disabled aria-describedby="draft-body-hint draft-body-sign" placeholder="Draft text appears here. You can edit it before approving. Nothing is saved to the record until you approve."></textarea>
+                <div class="form-hint" id="draft-body-hint">Disabled — documentation drafts are not implemented (Milestone 5).</div>
+                <p class="ais-sign-note" id="draft-body-sign">{{ icon("file-certificate", "aura-icon-sm") }}<span>On approval, a new record version is signed with you as author and marked AI-assisted, together with the draft ID and source versions.</span></p>
+              </div>
+              <div>
+                <div class="aura-eyebrow">Cited sources</div>
+                {% call specimen("Specimen — placeholder rows") %}
+                  <ul class="ais-sources">
+                    <li>{{ citation("Record type", "v—") }}<span class="ais-source-state">Still current: —</span></li>
+                    <li>{{ citation("Record type", "v—") }}<span class="ais-source-state">Still current: —</span></li>
+                  </ul>
+                {% endcall %}
+                <p class="ais-muted-note mt-2">If a cited version changes before you approve, the draft becomes <strong>stale</strong> and cannot be approved. Request a new draft instead.</p>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="d-flex gap-2 justify-content-end mt-3">
-          {{ button("Reject", "outline", disabled=True, disabled_reason="Milestone 5") }}
-          {{ button("Approve and sign", "primary", icon_name="check", disabled=True, disabled_reason="Milestone 5") }}
+          <footer class="card-footer ais-actions">
+            <span class="ais-muted-note ais-note-icon">{{ icon("clock", "aura-icon-sm") }}<span>Drafts expire 24 hours after they are created.</span></span>
+            <div class="ais-actions-buttons">
+              {{ button("Reject", "outline", icon_name="x", disabled=True, disabled_reason="Not implemented — Milestone 5") }}
+              {{ button("Approve and sign", "primary", icon_name="check", disabled=True, disabled_reason="Not implemented — Milestone 5") }}
+            </div>
+          </footer>
+        </section>
+
+        <section class="card mt-3">
+          <header class="card-header"><h2 class="card-title">What “Approve and sign” will check</h2></header>
+          <div class="card-body">
+            {{ steps([
+              ("Ownership", "The patient and the draft still belong to you."),
+              ("Patient not withheld", "None of the patient’s records are withheld by an integrity check."),
+              ("Still pending", "The draft has not been approved, rejected or expired in the meantime."),
+              ("Sources current", "Every cited version is still the current verified version. Otherwise the draft is stale."),
+              ("Signed write", "A new version is written with you as author, then audited and checkpointed."),
+            ]) }}
+          </div>
+        </section>
+      </div>
+
+      {# ---------------- Drafts queue ---------------- #}
+      <div class="tab-pane fade" id="pane-queue" role="tabpanel" aria-labelledby="tab-queue" tabindex="0">
+        <section class="card">
+          <header class="card-header ais-card-head">
+            <div>
+              <h2 class="card-title">Drafts awaiting review</h2>
+              <p class="card-subtitle mb-0">Only drafts for your own patients</p>
+            </div>
+            {{ pill("Empty state", "neutral") }}
+          </header>
+          {% call table_shell(["Patient", "Draft", "Requested", "Expires", "Status"], "Documentation drafts awaiting review") %}
+            {{ empty_state("inbox", "No drafts to review", "Documentation drafts you request will wait here until you approve, edit or reject them.") }}
+          {% endcall %}
+        </section>
+
+        <section class="card mt-3">
+          <header class="card-header"><h2 class="card-title">Draft statuses</h2></header>
+          <ul class="ais-legend">
+            <li>{{ status("pending", "Pending") }}<span>Waiting for your review. Nothing has been written to the record.</span></li>
+            <li>{{ status("approved", "Approved") }}<span>You approved it, and a physician-signed version was written.</span></li>
+            <li>{{ status("rejected", "Rejected") }}<span>You rejected it. The rejection is audited and nothing was written.</span></li>
+            <li>{{ status("stale", "Stale") }}<span>A cited record changed after the draft was made. It can no longer be approved.</span></li>
+            <li>{{ status("expired", "Expired") }}<span>Not reviewed within 24 hours.</span></li>
+          </ul>
+        </section>
+      </div>
+
+      {# ---------------- State reference ---------------- #}
+      <div class="tab-pane fade" id="pane-states" role="tabpanel" aria-labelledby="tab-states" tabindex="0">
+        {{ alert("info", "State reference", "How each Intelligence view looks while loading, empty or failing. These are design references, not live states.") }}
+        <div class="ais-state-grid mt-3">
+          {% call state_card("Loading", "While a briefing is being generated.") %}
+            {{ skeleton_rows(2, "Generating briefing") }}
+          {% endcall %}
+          {% call state_card("Unavailable", "AI is switched off or no provider is configured.") %}
+            {{ empty_state("sparkles", "Assistant unavailable", "You can keep working. Every clinical feature works without AI.") }}
+          {% endcall %}
+          {% call state_card("Invalid output", "The response failed schema validation.") %}
+            {{ alert("danger", "The response could not be used", "It did not match the expected format, so nothing from it is shown. Try again later.") }}
+          {% endcall %}
+          {% call state_card("Stale draft", "A cited version changed before approval (409).") %}
+            {{ alert("warning", "This draft is out of date", "A record it cites has changed since it was created. Request a new draft.") }}
+          {% endcall %}
+          {% call state_card("Limit reached", "Rate limit or daily budget reached.") %}
+            {{ alert("warning", "Daily AI limit reached", "No more AI requests can be made today. The limit is an application safeguard, not a billing guarantee.") }}
+          {% endcall %}
+          {% call state_card("Timed out", "No response within the time limit.") %}
+            {{ alert("danger", "The assistant did not respond in time", "Nothing was generated. You can try again in a few minutes.") }}
+          {% endcall %}
         </div>
       </div>
-    </section>
-    <section class="card">
-      <header class="card-header"><h2 class="card-title">Drafts awaiting review</h2></header>
-      {{ empty_state("inbox", "No drafts to review", "Documentation drafts you request will wait here until you approve, edit or reject them.") }}
-    </section>
+    </div>
   </div>
 
-  <aside class="aura-panel-sticky" aria-label="AI assistant">
-    <section class="card">
-      <header class="card-header d-flex justify-content-between align-items-center">
-        <div class="d-flex gap-2 align-items-center">{{ icon("sparkles") }}<h2 class="card-title">Assistant</h2></div>
-        {{ pill("Unavailable", "warning", dot=True) }}
+  {# ---------------- Contextual assistant sidebar ---------------- #}
+  <aside class="aura-panel-sticky" aria-labelledby="assistant-title">
+    <section class="card ais-assistant">
+      <header class="card-header ais-card-head">
+        <div class="d-flex gap-2 align-items-center">{{ icon("sparkles") }}<h2 class="card-title" id="assistant-title">Assistant</h2></div>
+        {{ status("unknown", "Unavailable") }}
       </header>
-      <div class="card-body d-grid gap-3">
-        {{ alert("info", "External inference disabled", "AI features are not implemented yet (Milestone 5). When available, external inference stays off by default and only curated synthetic demo data may be sent.") }}
+      <div class="card-body ais-stack">
+        <div class="ais-context">
+          <span class="ais-policy-icon">{{ icon("user") }}</span>
+          <div class="ais-policy-copy"><div class="ais-policy-label">Patient context</div><div class="ais-policy-value">No patient selected</div></div>
+        </div>
+
+        {{ alert("info", "Not implemented yet", "AI features arrive in Milestone 5. External inference stays off by default and may only receive curated synthetic demo data.") }}
+
         <div>
           <label class="form-label" for="ai-question">Ask about this patient</label>
           <select id="ai-question" class="form-select" disabled aria-describedby="ai-question-hint">
-            <option>Curated question picker (external mode)</option>
+            <option>Choose a prepared question</option>
           </select>
-          <div class="form-hint" id="ai-question-hint">Disabled — not implemented.</div>
+          <div class="form-hint" id="ai-question-hint">External mode only offers prepared questions. Disabled — not implemented.</div>
         </div>
-        {{ button("Generate briefing", "outline", icon_name="sparkles", disabled=True, disabled_reason="Milestone 5") }}
+
+        <div>
+          <label class="form-label" for="ai-freetext">Your own question</label>
+          <textarea id="ai-freetext" class="form-control" rows="3" disabled aria-describedby="ai-freetext-hint" placeholder="Free-text questions go only to the offline demo provider."></textarea>
+          <div class="form-hint" id="ai-freetext-hint">Never sent to an external provider. Disabled — not implemented.</div>
+        </div>
+
+        {{ button("Ask", "primary", icon_name="arrow-right", disabled=True, disabled_reason="Not implemented — Milestone 5") }}
+
+        <ul class="ais-guardrails" aria-label="Assistant limits">
+          <li>{{ icon("eye", "aura-icon-sm") }}<span>Output is untrusted text. Check it against the cited records.</span></li>
+          <li>{{ icon("stethoscope", "aura-icon-sm") }}<span>No diagnosis or treatment decisions.</span></li>
+          <li>{{ icon("lock", "aura-icon-sm") }}<span>No tools, database or network access of its own.</span></li>
+          <li>{{ icon("user-shield", "aura-icon-sm") }}<span>Nothing is written to a record without your approval.</span></li>
+        </ul>
       </div>
     </section>
   </aside>

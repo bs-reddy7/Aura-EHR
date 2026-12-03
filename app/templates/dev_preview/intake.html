@@ -1,0 +1,276 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, alert, pill, button %}
+
+{% block vendor_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/intake.css') }}">
+{% endblock %}
+{% block vendor_js %}<script src="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.js') }}" defer></script>{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/datepicker.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/intake.js') }}" defer></script>
+<script type="module" src="{{ url_for('static', filename='js/twin.js') }}"></script>
+{% endblock %}
+
+{#- ---------- local field macros (labels mark required fields; errors linked via aria) ---------- -#}
+{% macro label(f, text=None) -%}
+<label class="form-label" for="{{ f.id }}">{{ text or f.label.text }}{% if f.flags.required %}<span class="ix-req" aria-hidden="true"> *</span><span class="visually-hidden"> (required)</span>{% endif %}</label>
+{%- endmacro %}
+
+{% macro described(f, help) -%}
+{%- set ids = [] -%}{%- if help %}{% set _ = ids.append(f.id ~ "-help") %}{% endif -%}{%- if f.errors %}{% set _ = ids.append(f.id ~ "-error") %}{% endif -%}{{ ids | join(" ") }}
+{%- endmacro %}
+
+{% macro feedback(f, help) -%}
+{% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
+{% if f.errors %}<div class="invalid-feedback d-block" id="{{ f.id }}-error">{{ f.errors | join(" ") }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro input(f, help=None, extra={}, cls="") -%}
+<div class="ix-field {{ cls }}">
+  {{ label(f) }}
+  {% set kw = {"class_": "form-control" ~ (" is-invalid" if f.errors else "")} %}
+  {% set d = described(f, help) %}{% if d %}{% set _ = kw.update({"aria-describedby": d}) %}{% endif %}
+  {% if f.errors %}{% set _ = kw.update({"aria-invalid": "true"}) %}{% endif %}
+  {% set _ = kw.update(extra) %}
+  {{ f(**kw) }}
+  {{ feedback(f, help) }}
+</div>
+{%- endmacro %}
+
+{% macro select(f, help=None, extra={}, cls="") -%}
+<div class="ix-field {{ cls }}">
+  {{ label(f) }}
+  {% set kw = {"class_": "form-select" ~ (" is-invalid" if f.errors else "")} %}
+  {% set d = described(f, help) %}{% if d %}{% set _ = kw.update({"aria-describedby": d}) %}{% endif %}
+  {% if f.errors %}{% set _ = kw.update({"aria-invalid": "true"}) %}{% endif %}
+  {% set _ = kw.update(extra) %}
+  {{ f(**kw) }}
+  {{ feedback(f, help) }}
+</div>
+{%- endmacro %}
+
+{% macro radios(f, help=None, attr=None) -%}
+<fieldset class="ix-field ix-radios"{% if f.errors %} aria-invalid="true"{% endif %}{% set d = described(f, help) %}{% if d %} aria-describedby="{{ d }}"{% endif %}{% if attr %} {{ attr }}{% endif %}>
+  <legend class="form-label">{{ f.label.text }}{% if f.flags.required %}<span class="ix-req" aria-hidden="true"> *</span><span class="visually-hidden"> (required)</span>{% endif %}</legend>
+  <div class="ix-radio-row">
+    {% for sub in f %}
+    <label class="ix-chip" for="{{ sub.id }}">{{ sub(class_="ix-chip-input") }}<span>{{ sub.label.text }}</span></label>
+    {% endfor %}
+  </div>
+  {{ feedback(f, help) }}
+</fieldset>
+{%- endmacro %}
+
+{% macro check(f, help=None) -%}
+<div class="ix-field form-check">
+  {{ f(class_="form-check-input" ~ (" is-invalid" if f.errors else ""), **({"aria-describedby": described(f, help)} if (help or f.errors) else {})) }}
+  <label class="form-check-label" for="{{ f.id }}">{{ f.label.text }}{% if f.flags.required %}<span class="ix-req" aria-hidden="true"> *</span>{% endif %}</label>
+  {{ feedback(f, help) }}
+</div>
+{%- endmacro %}
+
+{% block content %}
+{% call page_header("New patient", "Structured intake on HL7 FHIR R4: Patient, Condition, AllergyIntolerance and vital-sign Observations, coded with ICD-10-GM, SNOMED CT and LOINC.", eyebrow="Patient intake · AURA FHIR profile") %}
+  {{ pill("Synthetic data only", "warning", dot=True) }}
+{% endcall %}
+
+{{ alert("info", "Validated on the server, nothing is saved", "This development preview checks every field on the server and shows the FHIR bundle it would create. Storing patients (with ownership and integrity) arrives in Milestone 3.") }}
+
+{% if form.errors %}
+<div class="aura-alert aura-alert-danger ix-summary mt-3" role="alert" tabindex="-1" data-ix-error-summary>
+  {{ icon("alert-circle") }}
+  <div>
+    <div class="aura-alert-title">{{ form.errors | length }} field{{ "s" if form.errors | length != 1 }} need{{ "" if form.errors | length != 1 else "s" }} attention</div>
+    <ul class="ix-summary-list">
+      {% for name, errors in form.errors.items() %}
+      {% set f = form[name] %}
+      <li><a href="#{{ f.id if f.type not in ('RadioField',) else (f.id ~ '-0') }}">{{ f.label.text }}: {{ errors | join(" ") }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+
+{% if bundle_json %}
+<section class="ix-result mt-3" aria-labelledby="ix-result-title">
+  <div class="aura-alert aura-alert-success" role="status">
+    {{ icon("circle-check") }}
+    <div>
+      <div class="aura-alert-title" id="ix-result-title">Valid FHIR R4 bundle — not saved</div>
+      <p>All required fields passed the server checks{% if image_check %}; the image passed the {{ image_check.kind | upper }} file check (not stored){% endif %}.</p>
+    </div>
+  </div>
+  {% for w in warnings %}{{ alert("warning", "Please double-check", w) }}{% endfor %}
+  {% for a in alerts %}{{ alert("warning", "Vital sign out of range", a.text ~ " — highlighted on the twin. Decision support display only.") }}{% endfor %}
+  <details class="ix-json mt-2">
+    <summary>{{ icon("file-certificate", "aura-icon-sm") }} Show FHIR bundle (JSON)</summary>
+    <pre class="aura-mono" tabindex="0"><code>{{ bundle_json }}</code></pre>
+  </details>
+</section>
+{% endif %}
+
+<div class="ix-grid mt-4">
+  {# ================================================================ form #}
+  <form class="ix-form" method="post" action="{{ url_for('dev_preview.intake') }}" enctype="multipart/form-data" novalidate data-ix-form>
+    {{ form.csrf_token }}
+    <p class="ix-legend-note">Fields marked <span class="ix-req">*</span> are required by AURA's intake profile.</p>
+    <div class="ix-examples" role="group" aria-label="Fill a fictional example patient">
+      <span>Fill a fictional example:</span>
+      <button type="button" class="btn btn-outline" data-ix-example="fracture">Tibia fracture</button>
+      <button type="button" class="btn btn-outline" data-ix-example="cardiac">Heart attack</button>
+      <button type="button" class="btn btn-outline" data-ix-example="pneumonia">Pneumonia</button>
+    </div>
+
+    <section class="card ix-card" aria-labelledby="ix-s1">
+      <header class="card-header"><h2 class="card-title" id="ix-s1"><span class="ix-step">1</span> Patient <span class="ix-res">FHIR Patient</span></h2></header>
+      <div class="card-body ix-cols">
+        {{ input(form.family_name, extra={"autocomplete": "off"}) }}
+        {{ input(form.given_name, help="Several given names separated by spaces.", extra={"autocomplete": "off"}) }}
+        {{ radios(form.gender, help="FHIR AdministrativeGender, used for administration, not clinical sex.") }}
+        {{ input(form.birth_date, extra={"max": today, "autocomplete": "off"}) }}
+        {{ input(form.kvnr, help="Optional. 1 letter + 9 digits, e.g. A123456789 (KVID-10).", extra={"autocomplete": "off", "spellcheck": "false"}) }}
+        {{ select(form.language) }}
+      </div>
+    </section>
+
+    <section class="card ix-card" aria-labelledby="ix-s2">
+      <header class="card-header"><h2 class="card-title" id="ix-s2"><span class="ix-step">2</span> Contact and address <span class="ix-res">Patient.telecom · address · contact</span></h2></header>
+      <div class="card-body ix-cols">
+        {{ input(form.phone, extra={"type": "tel", "autocomplete": "off"}) }}
+        {{ input(form.email, extra={"autocomplete": "off"}) }}
+        {{ input(form.address_line, cls="ix-span", extra={"autocomplete": "off"}) }}
+        {{ input(form.postal_code, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        {{ input(form.city, extra={"autocomplete": "off"}) }}
+        {{ select(form.country) }}
+        <div class="ix-divider ix-span" role="presentation"></div>
+        {{ input(form.emergency_name, extra={"autocomplete": "off"}) }}
+        {{ input(form.emergency_phone, extra={"type": "tel", "autocomplete": "off"}) }}
+      </div>
+    </section>
+
+    <section class="card ix-card" aria-labelledby="ix-s3">
+      <header class="card-header"><h2 class="card-title" id="ix-s3"><span class="ix-step">3</span> Diagnosis and body site <span class="ix-res">FHIR Condition</span></h2></header>
+      <div class="card-body ix-cols">
+        {{ input(form.icd_code, help="Type a code or pick from the list. The body site is suggested from the code.", extra={"list": "ix-icd-list", "autocomplete": "off", "spellcheck": "false", "autocapitalize": "characters", "data-ix-icd": ""}) }}
+        <datalist id="ix-icd-list">{% for d in t.ICD_CATALOGUE %}<option value="{{ d.code }}">{{ d.code }} — {{ d.display }}</option>{% endfor %}</datalist>
+        {{ select(form.body_site, help="Or click the body on the twin.", extra={"data-ix-site": ""}) }}
+        <p class="ix-suggest ix-span" data-ix-suggest aria-live="polite"></p>
+        {{ radios(form.laterality, help="Required for paired sites (arms, legs, lungs, kidneys).", attr='data-ix-side') }}
+        {{ select(form.severity, extra={"data-ix-severity": ""}) }}
+        {{ select(form.clinical_status) }}
+        {{ select(form.category) }}
+        {{ radios(form.verification_status) }}
+        {{ input(form.onset_date, help="JavaScript date picker; you can also type YYYY-MM-DD.", extra={"data-aura-datepicker": "", "data-max-date": "today", "placeholder": "Select a date", "autocomplete": "off"}) }}
+        <div class="ix-field ix-span">
+          {{ label(form.note) }}
+          {{ form.note(class_="form-control" ~ (" is-invalid" if form.note.errors else ""), rows=3, **({"aria-describedby": described(form.note, None)} if form.note.errors else {})) }}
+          {{ feedback(form.note, None) }}
+        </div>
+      </div>
+    </section>
+
+    <section class="card ix-card" aria-labelledby="ix-s4">
+      <header class="card-header"><h2 class="card-title" id="ix-s4"><span class="ix-step">4</span> Allergies <span class="ix-res">FHIR AllergyIntolerance</span></h2></header>
+      <div class="card-body">
+        {{ check(form.no_known_allergies, help="An explicit statement is required: either “no known allergies” or a list.") }}
+        <div class="ix-field mt-3">
+          {{ label(form.allergies) }}
+          {% set kw = {"class_": "form-control" ~ (" is-invalid" if form.allergies.errors else ""), "rows": 2, "placeholder": "e.g. Penicillin (rash)", "data-ix-allergies": ""} %}
+          {% if form.allergies.errors %}{% set _ = kw.update({"aria-describedby": described(form.allergies, None), "aria-invalid": "true"}) %}{% endif %}
+          {{ form.allergies(**kw) }}
+          {{ feedback(form.allergies, None) }}
+        </div>
+      </div>
+    </section>
+
+    <section class="card ix-card" aria-labelledby="ix-s5">
+      <header class="card-header"><h2 class="card-title" id="ix-s5"><span class="ix-step">5</span> Vital signs <span class="ix-res">FHIR Observation · LOINC</span></h2></header>
+      <div class="card-body ix-vitals">
+        {% for v in t.VITAL_SIGNS %}
+        {% set f = form[v.field] %}
+        <div class="ix-field">
+          <label class="form-label" for="{{ f.id }}">{{ v.label }} <span class="ix-loinc">LOINC {{ v.loinc }}</span></label>
+          <div class="input-group">
+            {% set kw = {"class_": "form-control" ~ (" is-invalid" if f.errors else ""), "inputmode": "decimal" if v.decimals else "numeric", "autocomplete": "off", "data-ix-vital": v.field} %}
+            {% if f.errors %}{% set _ = kw.update({"aria-describedby": f.id ~ "-error", "aria-invalid": "true"}) %}{% endif %}
+            {{ f(**kw) }}
+            <span class="input-group-text">{{ v.unit_label }}</span>
+          </div>
+          {{ feedback(f, None) }}
+        </div>
+        {% endfor %}
+        <p class="ix-vital-alerts ix-span" data-ix-vital-alerts aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="card ix-card" aria-labelledby="ix-s6">
+      <header class="card-header"><h2 class="card-title" id="ix-s6"><span class="ix-step">6</span> Clinical image <span class="ix-res">checked, not stored</span></h2></header>
+      <div class="card-body">
+        <div class="ix-field">
+          {{ label(form.image) }}
+          {{ form.image(class_="form-control" ~ (" is-invalid" if form.image.errors else ""), accept="image/png,image/jpeg,image/webp", **{"aria-describedby": form.image.id ~ "-help" ~ (" " ~ form.image.id ~ "-error" if form.image.errors else "")}) }}
+          {{ feedback(form.image, "PNG, JPEG or WebP up to 5 MB. The server checks the real file type; SVG, HTML and disguised files are rejected.") }}
+        </div>
+      </div>
+    </section>
+
+    <div class="ix-submit">
+      {{ check(form.synthetic_only) }}
+      <button type="submit" class="btn btn-primary">{{ icon("check") }}<span>Validate as FHIR bundle</span></button>
+      <p class="ix-legend-note mb-0">Nothing is saved. The server validates and shows the FHIR bundle.</p>
+    </div>
+  </form>
+
+  {# ================================================================ 3D twin #}
+  <aside class="ix-twin-col" aria-labelledby="ix-twin-title">
+    <section class="ix-twin">
+      <header class="ix-twin-head">
+        <div>
+          <h2 class="ix-twin-title" id="ix-twin-title">{{ icon("activity", "aura-icon-sm") }} Digital twin</h2>
+          <p class="ix-twin-sub">Highlights the coded body site, its severity and out-of-range vital signs.</p>
+        </div>
+        <span class="ix-badge">3D · WebGL</span>
+      </header>
+
+      <div class="ix-stage" data-twin tabindex="0" role="img" aria-label="3D body model. No body site selected." aria-describedby="ix-twin-help">
+        <noscript><p class="ix-stage-msg">The 3D twin needs JavaScript. The form works without it.</p></noscript>
+      </div>
+      <p class="visually-hidden" id="ix-twin-help">Drag or use the arrow keys to rotate, plus and minus to zoom. Clicking a body part selects it in the form; in the Organs layer, clicking an organ selects that organ.</p>
+
+      <div class="ix-toolbar" role="toolbar" aria-label="Twin view">
+        <button type="button" class="ix-tool" data-twin-view="front" aria-pressed="true">Front</button>
+        <button type="button" class="ix-tool" data-twin-view="back" aria-pressed="false">Back</button>
+        <button type="button" class="ix-tool" data-twin-view="left" aria-pressed="false">Left</button>
+        <button type="button" class="ix-tool" data-twin-view="right" aria-pressed="false">Right</button>
+        <span class="ix-tool-sep" aria-hidden="true"></span>
+        <button type="button" class="ix-tool" data-twin-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" class="ix-tool" data-twin-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" class="ix-tool" data-twin-spin aria-pressed="false">Auto-rotate</button>
+        <span class="ix-tool-sep" aria-hidden="true"></span>
+        <span class="ix-tool-group" role="group" aria-label="Layer">
+          <button type="button" class="ix-tool" data-twin-layer="skin" aria-pressed="false">Skin</button>
+          <button type="button" class="ix-tool" data-twin-layer="muscle" aria-pressed="true">Muscles</button>
+          <button type="button" class="ix-tool" data-twin-layer="organ" aria-pressed="false">Organs</button>
+        </span>
+      </div>
+
+      <dl class="ix-findings">
+        <div><dt>Body site</dt><dd data-twin-site>—</dd></div>
+        <div><dt>Diagnosis</dt><dd data-twin-dx>—</dd></div>
+        <div><dt>Severity</dt><dd data-twin-sev>—</dd></div>
+        <div><dt>Vital alerts</dt><dd data-twin-vitals>None</dd></div>
+      </dl>
+      <ul class="ix-legend" aria-label="Colour legend">
+        <li><span class="ix-sw ix-sw-mild"></span>Mild</li>
+        <li><span class="ix-sw ix-sw-moderate"></span>Moderate</li>
+        <li><span class="ix-sw ix-sw-severe"></span>Severe</li>
+        <li><span class="ix-sw ix-sw-vital"></span>Vital alert</li>
+      </ul>
+      <p class="ix-disclaimer">Stylised anatomical model (skin, muscles, skeleton, organs) for orientation only, not anatomically exact. Decision support display; the coded fields are the record.</p>
+    </section>
+  </aside>
+</div>
+
+<script type="application/json" id="twin-data">{{ twin_data | tojson }}</script>
+{% endblock %}
