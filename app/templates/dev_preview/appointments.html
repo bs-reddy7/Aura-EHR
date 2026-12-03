@@ -1,0 +1,12 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import page_header, empty_state, alert %}
+
+{% block content %}
+{{ page_header("Appointments", "Navigation placeholder requested for layout review.") }}
+<div class="mb-4">
+  {{ alert("warning", "Not in the approved scope", "Appointments and scheduling are not part of the approved P0–P2 requirements (docs/PRD.md). This page exists only so the navigation can be reviewed. Adding the feature requires explicit approval.") }}
+</div>
+<section class="card">
+  {{ empty_state("calendar", "No appointments", "Scheduling is not planned. Encounters are recorded in the patient's clinical record instead.") }}
+</section>
+{% endblock %}

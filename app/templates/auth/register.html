@@ -1,0 +1,44 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import field, select_field, password_field, checkbox, alert, icon %}
+{% block title %}Doctor registration{% endblock %}
+
+{% block content %}
+<div class="aura-auth">
+  <div class="card aura-auth-card is-wide"><div class="card-body">
+    <h1>Create your doctor account</h1>
+    <p class="aura-auth-sub">You will confirm your email address before your first sign-in.</p>
+    {{ alert("info", "Interface preview", "Registration is implemented in Milestone 2. Submitting is disabled until then.") }}
+    <form method="post" action="{{ url_for('auth.register') }}" class="mt-4" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="row g-3">
+        <div class="col-md-6">{{ field(form.full_name, autocomplete="name") }}</div>
+        <div class="col-md-6">{{ field(form.username, autocomplete="username", help="3–32 lowercase letters, digits, . _ -", extra={"autocapitalize": "off", "spellcheck": "false"}) }}</div>
+        <div class="col-md-6">{{ field(form.email, autocomplete="email") }}</div>
+        <div class="col-md-6">{{ select_field(form.specialty) }}</div>
+      </div>
+
+      <div class="mt-4">
+        {{ password_field(form.password, autocomplete="new-password", meter_min=password_min) }}
+      </div>
+      <div class="aura-alert mt-3">
+        {{ icon("key") }}
+        <div>
+          <div class="aura-alert-title">Choose a long passphrase</div>
+          <ul class="mb-0 ps-3">
+            <li>At least {{ password_min }} characters (up to {{ password_max }}). Length matters more than symbols.</li>
+            <li>Spaces and any characters are allowed — e.g. four or more unrelated words.</li>
+            <li>Password managers and pasting are supported and encouraged.</li>
+            <li>Do not reuse a password from another site or include your name, username or email.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-3">{{ password_field(form.confirm_password, autocomplete="new-password") }}</div>
+
+      <div class="mt-4">{{ checkbox(form.synthetic_only) }}</div>
+
+      <button type="submit" class="btn btn-primary w-100 mt-4" disabled aria-disabled="true">Create account</button>
+    </form>
+    <p class="aura-auth-foot">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+  </div></div>
+</div>
+{% endblock %}

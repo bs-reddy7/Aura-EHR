@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import icon, preview_banner, pill %}
+
+{% block title %}{{ section.title if section else "CSP spike" }} · UI preview{% endblock %}
+
+{% block banner %}
+{{ preview_banner("Development-only layout preview. Not connected to data or authentication; nothing here is operational. Excluded from the assessment configuration.") }}
+{% endblock %}
+
+{% block sidebar_nav %}
+<div class="aura-nav-label">Workspace</div>
+{% for key in ["overview", "patients", "records", "appointments"] %}
+  {% set s = preview_sections[key] %}
+  <a class="aura-nav-item" href="{{ url_for('dev_preview.section', name=key) }}"{% if active == key %} aria-current="page"{% endif %} title="{{ s.title }}">{{ icon(s.icon) }}<span class="aura-label">{{ s.title }}</span></a>
+{% endfor %}
+<div class="aura-nav-label">AURA</div>
+{% for key in ["intelligence", "sentinel"] %}
+  {% set s = preview_sections[key] %}
+  <a class="aura-nav-item" href="{{ url_for('dev_preview.section', name=key) }}"{% if active == key %} aria-current="page"{% endif %} title="{{ s.title }}">{{ icon(s.icon) }}<span class="aura-label">{{ s.title }}</span></a>
+{% endfor %}
+<div class="aura-nav-label">Account</div>
+<a class="aura-nav-item" href="{{ url_for('dev_preview.section', name='settings') }}"{% if active == 'settings' %} aria-current="page"{% endif %} title="Settings">{{ icon("settings") }}<span class="aura-label">Settings</span></a>
+{% endblock %}
+
+{% block sidebar_foot %}
+<a class="aura-nav-item" href="{{ url_for('dev_preview.csp_spike') }}"{% if active == 'csp-spike' %} aria-current="page"{% endif %} title="CSP spike">{{ icon("flask") }}<span class="aura-label">CSP spike (dev)</span></a>
+<a class="aura-nav-item" href="{{ url_for('public.home') }}" title="Public site">{{ icon("home") }}<span class="aura-label">Public site</span></a>
+<p class="aura-sidebar-note mt-2 mb-0 px-2">Preview · v{{ aura_version }}</p>
+{% endblock %}
+
+{% block topbar_title %}
+<span class="aura-crumb d-none d-sm-inline">Preview</span>
+<span class="aura-crumb d-none d-sm-inline" aria-hidden="true">/</span>
+<span>{{ section.title if section else "CSP spike" }}</span>
+{% endblock %}
+
+{% block topbar_actions %}
+<span class="d-none d-md-inline-flex">{{ pill("Not signed in", "warning", dot=True) }}</span>
+{% endblock %}
+
+{% block account_menu %}
+<h6 class="dropdown-header">Account</h6>
+<span class="dropdown-item disabled" aria-disabled="true">{{ icon("user") }} Profile — Milestone 2</span>
+<span class="dropdown-item disabled" aria-disabled="true">{{ icon("logout") }} Sign out — Milestone 2</span>
+<div class="dropdown-divider"></div>
+<a class="dropdown-item" href="{{ url_for('auth.login') }}">{{ icon("login") }} Sign-in interface</a>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, empty_state, pill, button %}
+
+{% block content %}
+{% call page_header("Clinical records", "Patient workspace layout. Every record is integrity-verified before it is displayed (Milestone 3).") %}
+  {{ button("Add entry", "primary", icon_name="plus", disabled=True, disabled_reason="Clinical entries arrive in Milestone 3") }}
+{% endcall %}
+
+<section class="card mb-4">
+  <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+    <div class="d-flex gap-3 align-items-center">
+      <span class="aura-avatar">{{ icon("user") }}</span>
+      <div>
+        <div class="fw-semibold">No patient selected</div>
+        <div class="text-muted small">Patient header: name, age, sex, allergy chips and integrity status</div>
+      </div>
+    </div>
+    {{ pill("Integrity: not verified (not implemented)", "neutral", dot=True) }}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header pb-0 border-0">
+    <ul class="nav aura-tabs w-100" role="tablist">
+      {% for key, label, ic in [
+        ("overview", "Overview", "layout-dashboard"), ("vitals", "Vitals", "heartbeat"),
+        ("medications", "Medications", "pill"), ("allergies", "Allergies", "alert-triangle"),
+        ("problems", "Problems", "clipboard-list"), ("notes", "Encounters & notes", "notes"),
+        ("images", "Images", "photo"), ("history", "History", "history")] %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link{% if loop.first %} active{% endif %}" id="tab-{{ key }}" data-bs-toggle="tab" data-bs-target="#pane-{{ key }}" type="button" role="tab" aria-controls="pane-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="tab-content">
+    {% for key, title, text, ic in [
+      ("overview", "No summary yet", "Active problems, medications, allergies and latest vitals will be summarised here.", "layout-dashboard"),
+      ("vitals", "No vital signs recorded", "Blood pressure, heart rate, weight and glucose with trend charts (P1).", "heartbeat"),
+      ("medications", "No medications recorded", "Current and past medications with start and stop dates.", "pill"),
+      ("allergies", "No allergies recorded", "Allergy substance, reaction, severity and status.", "alert-triangle"),
+      ("problems", "No problems recorded", "Diagnoses and active problems.", "clipboard-list"),
+      ("notes", "No encounters recorded", "Encounters and clinical notes, including physician-approved AI drafts.", "notes"),
+      ("images", "No images uploaded", "Medical images are validated, re-encoded and served only to the owning doctor (Milestone 4).", "photo"),
+      ("history", "No version history", "Append-only version history with signed tombstones for deletions.", "history")] %}
+    <div class="tab-pane fade{% if loop.first %} show active{% endif %}" id="pane-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}" tabindex="0">
+      {{ empty_state(ic, title, text) }}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

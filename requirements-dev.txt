@@ -1,0 +1,11 @@
+# Development and test tooling (not needed to run AURA).
+-r requirements.txt
+pytest==9.2.0
+pytest-cov==7.1.0
+coverage==7.18.0
+pip-audit==2.10.1
+# transitive (pytest)
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0

@@ -1,0 +1,44 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+
+# Databases and clinical data
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+instance/
+uploads/
+backups/
+logs/
+
+# Frontend dependencies
+node_modules/
+
+# IDE and local settings
+.vscode/
+.claude/settings.local.json
+
+# Test artifacts
+.coverage
+htmlcov/
+# AURA runtime data (also kept outside the repo by default)
+keys/
+checkpoints/
+mail_outbox/
+recovery/
+*.eml
+*.jsonl
+.gstack/

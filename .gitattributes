@@ -1,0 +1,5 @@
+# Vendored third-party assets: byte-exact (SHA-256 manifest), never convert line endings.
+app/static/vendor/** -text -diff
+# Fonts and images are binary.
+*.woff2 binary
+*.png binary

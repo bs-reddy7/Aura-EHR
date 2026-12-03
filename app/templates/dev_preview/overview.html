@@ -1,0 +1,49 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, empty_state, pill %}
+
+{% block content %}
+{{ page_header("Overview", "Your clinical day at a glance. Values appear here once real records exist — nothing below is sample data.") }}
+
+<div class="row g-3 mb-4">
+  {% for label, ic, note in [
+    ("Patients", "users", "Available after Milestone 3"),
+    ("Encounters (7 days)", "stethoscope", "Available after Milestone 3"),
+    ("Drafts awaiting review", "sparkles", "Available after Milestone 5"),
+    ("Withheld records", "shield-check", "Integrity layer: Milestone 3"),
+  ] %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card aura-stat">
+      <div class="aura-stat-label"><span>{{ label }}</span>{{ icon(ic, "aura-icon-sm") }}</div>
+      <div class="aura-stat-value" aria-label="No data">—</div>
+      <div class="aura-stat-note">{{ note }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="card h-100">
+      <header class="card-header d-flex justify-content-between align-items-center">
+        <div><h2 class="card-title">Recent activity</h2><p class="card-subtitle mb-0">Your own audited actions</p></div>
+        {{ pill("Empty state", "neutral") }}
+      </header>
+      {{ empty_state("history", "No activity yet", "Once you sign in and work with patient records, your recent actions will appear here.") }}
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card h-100">
+      <header class="card-header"><h2 class="card-title">Implementation roadmap</h2></header>
+      <div class="card-body">
+        <ul class="aura-list">
+          <li>{{ icon("circle-check") }}<span>M1 · Foundation, design system, public pages</span></li>
+          <li>{{ icon("clock") }}<span>M2 · Authentication and sessions</span></li>
+          <li>{{ icon("clock") }}<span>M3 · Patients, records, integrity, audit</span></li>
+          <li>{{ icon("clock") }}<span>M4 · Secure images, Sentinel view</span></li>
+          <li>{{ icon("clock") }}<span>M5 · AURA Intelligence (P1)</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

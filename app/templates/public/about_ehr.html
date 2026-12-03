@@ -1,0 +1,64 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}About electronic health records{% endblock %}
+
+{% block content %}
+<section class="aura-section-tight">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-3 d-none d-lg-block">
+        <nav class="aura-toc" aria-label="On this page">
+          <div class="aura-eyebrow">On this page</div>
+          <a href="#what">What is an EHR?</a>
+          <a href="#contents">What a record contains</a>
+          <a href="#benefits">Benefits</a>
+          <a href="#risks">Risks and responsibilities</a>
+          <a href="#standards">Standards</a>
+          <a href="#aura">How AURA approaches it</a>
+        </nav>
+      </div>
+      <article class="col-lg-9 aura-prose">
+        <div class="aura-eyebrow">Health informatics</div>
+        <h1>About electronic health records</h1>
+        <p class="lead text-muted mt-3">An overview of what an EHR is, why it matters and what makes it difficult to build safely.</p>
+
+        <h2 id="what">What is an EHR?</h2>
+        <p>An <strong>electronic health record (EHR)</strong> is a digital, longitudinal record of a patient's health information, created and maintained by clinicians. Unlike a paper chart, an EHR can be searched, summarised and visualised, and — where systems are interoperable — shared securely between authorised care providers.</p>
+        <p>The term is often used alongside <em>electronic medical record (EMR)</em>, which usually refers to the record held within a single practice, and <em>personal health record (PHR)</em>, which is managed by the patient.</p>
+
+        <h2 id="contents">What a record contains</h2>
+        <ul>
+          <li>Demographics and contact details</li>
+          <li>Problems and diagnoses, medications and allergies</li>
+          <li>Vital signs, laboratory results and imaging</li>
+          <li>Encounters and clinical notes</li>
+          <li>An audit history of who accessed or changed the record</li>
+        </ul>
+
+        <h2 id="benefits">Benefits</h2>
+        <ul>
+          <li><strong>Continuity of care:</strong> a complete, chronological view of the patient.</li>
+          <li><strong>Safety:</strong> legible records and structured allergy and medication data reduce avoidable errors.</li>
+          <li><strong>Efficiency:</strong> less duplicated documentation and faster retrieval.</li>
+          <li><strong>Insight:</strong> trends over time — such as blood pressure or glucose — become visible.</li>
+        </ul>
+
+        <h2 id="risks">Risks and responsibilities</h2>
+        <p>Health data is among the most sensitive personal information. EHRs must protect <strong>confidentiality</strong> (only authorised clinicians see a patient), <strong>integrity</strong> (records cannot be silently altered, deleted or rolled back) and <strong>availability</strong> (the record is there when care is needed). Poor usability is also a safety risk: clinicians who fight their software make mistakes.</p>
+        <p>AI assistance adds new risks — inaccurate summaries, fabricated details and manipulation through text hidden in records — so generated content must be treated as untrusted and reviewed by a clinician.</p>
+
+        <h2 id="standards">Standards</h2>
+        <p>Real-world EHRs rely on standards such as <strong>HL7 FHIR</strong> for data exchange, <strong>ICD-10</strong> and <strong>SNOMED CT</strong> for clinical terminology, <strong>LOINC</strong> for observations and <strong>DICOM</strong> for imaging, and operate under privacy regulation such as HIPAA or the GDPR. AURA is an academic prototype and does not claim compliance with these standards or regulations.</p>
+
+        <h2 id="aura">How AURA approaches it</h2>
+        <ul class="aura-list mt-3">
+          <li>{{ icon("lock") }}<span>Strict doctor-specific patient isolation enforced on the server.</span></li>
+          <li>{{ icon("history") }}<span>Append-only record versions with signed deletion (tombstones), so history is never silently rewritten.</span></li>
+          <li>{{ icon("shield-check") }}<span>Integrity verification before any clinical information is displayed.</span></li>
+          <li>{{ icon("sparkles") }}<span>AI as an assistant, never an author: drafts require explicit physician approval.</span></li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

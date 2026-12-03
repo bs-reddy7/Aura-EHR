@@ -1,0 +1,16 @@
+# AURA runtime dependencies — fully pinned (direct + transitive). Milestone 1.
+# Later milestones add (with approval): Flask-SQLAlchemy, SQLAlchemy, argon2-cffi,
+# Flask-Limiter, Pillow, openai.
+Flask==3.1.3
+Flask-WTF==1.3.0
+WTForms==3.3.2
+waitress==3.0.2
+python-dotenv==1.2.4
+# transitive
+blinker==1.9.0
+click==8.5.1
+colorama==0.4.6
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+Werkzeug==3.1.9

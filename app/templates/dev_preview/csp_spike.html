@@ -1,0 +1,150 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, alert, pill, dialog, button %}
+
+{% block head_scripts %}
+<script src="{{ url_for('static', filename='js/csp-monitor.js') }}"></script>
+{% endblock %}
+{% block vendor_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.css') }}">
+{% endblock %}
+{% block vendor_js %}
+<script src="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/chartjs-4.6.2/chart.umd.min.js') }}" defer></script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/datepicker.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+{{ page_header("CSP compatibility spike", "Exercises every selected component under the production Content Security Policy. Development only.", eyebrow="Milestone 1 verification") }}
+
+<section class="card mb-4">
+  <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+    <div>
+      <div class="aura-eyebrow">Policy monitor</div>
+      <div class="fw-semibold aura-csp-status" id="csp-status" data-state="ok" aria-live="polite">Waiting…</div>
+      <ul class="mb-0 mt-2 ps-3" id="csp-violations"></ul>
+    </div>
+    <div class="text-md-end">
+      <button type="button" class="btn btn-outline" id="csp-selftest">{{ icon("shield-lock") }} Run enforcement self-test</button>
+      <div class="small mt-2 aura-csp-status" id="csp-selftest-result" aria-live="polite">Attempts an inline script and inline style; both must be blocked.</div>
+    </div>
+  </div>
+</section>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <header class="card-header"><h2 class="card-title">Dropdown · tooltip · popover · toast</h2></header>
+      <div class="card-body d-flex flex-wrap gap-2">
+        <div class="dropdown">
+          <button class="btn btn-outline dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Dropdown</button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" type="button">{{ icon("file-text") }} Action one</button>
+            <button class="dropdown-item" type="button">{{ icon("history") }} Action two</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline" data-bs-toggle="tooltip" data-bs-title="Tooltip rendered by Popper">Tooltip</button>
+        <button type="button" class="btn btn-outline" data-bs-toggle="popover" data-bs-title="Popover" data-bs-content="Popover positioned via CSSOM — allowed by CSP.">Popover</button>
+        <button type="button" class="btn btn-outline" data-aura-toast-demo data-toast-title="Toast" data-toast-body="Toast shown with tabler.Toast.">Toast</button>
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <header class="card-header"><h2 class="card-title">Dialog · offcanvas · collapse</h2></header>
+      <div class="card-body d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline" data-bs-toggle="modal" data-bs-target="#spike-dialog">Open dialog</button>
+        <button type="button" class="btn btn-outline" data-bs-toggle="offcanvas" data-bs-target="#spike-offcanvas" aria-controls="spike-offcanvas">Open offcanvas</button>
+        <button type="button" class="btn btn-outline" data-bs-toggle="collapse" data-bs-target="#spike-collapse" aria-expanded="false" aria-controls="spike-collapse">Toggle collapse</button>
+        <div class="collapse w-100" id="spike-collapse"><div class="aura-placeholder-block mt-2">Collapsed content (height animated via CSSOM).</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <header class="card-header"><h2 class="card-title">Date inputs</h2></header>
+      <div class="card-body">
+        <div class="aura-field">
+          <label class="form-label" for="spike-native-date">Native date input</label>
+          <input class="form-control" type="date" id="spike-native-date" name="native_date" max="2026-12-31">
+        </div>
+        <div class="aura-field">
+          <label class="form-label" for="spike-js-date">JavaScript date picker (Flatpickr)</label>
+          <input class="form-control" type="text" id="spike-js-date" name="js_date" data-aura-datepicker data-max-date="2026-12-31" placeholder="Select a date" aria-describedby="spike-js-date-help">
+          <div class="form-hint" id="spike-js-date-help">Stored as YYYY-MM-DD; displayed as day month year.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <header class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="card-title">Chart.js</h2>{{ pill("Synthetic test values", "warning") }}
+      </header>
+      <div class="card-body">
+        <p class="small text-muted">Fixed test values used only to verify chart rendering under the CSP. Not patient data.</p>
+        <div class="aura-chart-box"><canvas data-aura-chart="spike-chart-data" role="img" aria-label="Line chart with synthetic CSP test values"></canvas></div>
+        <script type="application/json" id="spike-chart-data">{{ {"labels": ["T1", "T2", "T3", "T4", "T5", "T6"], "unit": "test units", "series": [{"label": "Series A (synthetic)", "values": [10, 12, 11, 14, 13, 15]}, {"label": "Series B (synthetic)", "values": [6, 7, 9, 8, 10, 9]}]} | tojson }}</script>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-12">
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">Tabs · accordion · form controls</h2></header>
+      <div class="card-body">
+        <ul class="nav aura-tabs mb-3" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active" id="st-a" data-bs-toggle="tab" data-bs-target="#sp-a" type="button" role="tab" aria-controls="sp-a" aria-selected="true">First</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" id="st-b" data-bs-toggle="tab" data-bs-target="#sp-b" type="button" role="tab" aria-controls="sp-b" aria-selected="false">Second</button></li>
+        </ul>
+        <div class="tab-content mb-3">
+          <div class="tab-pane fade show active" id="sp-a" role="tabpanel" aria-labelledby="st-a" tabindex="0">First panel.</div>
+          <div class="tab-pane fade" id="sp-b" role="tabpanel" aria-labelledby="st-b" tabindex="0">Second panel.</div>
+        </div>
+        <div class="accordion mb-3" id="spike-accordion">
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#acc-one" aria-expanded="false" aria-controls="acc-one">Accordion item</button></h3>
+            <div id="acc-one" class="accordion-collapse collapse" data-bs-parent="#spike-accordion"><div class="accordion-body">Accordion body.</div></div>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label" for="spike-select">Select</label>
+            <select class="form-select" id="spike-select"><option>Option one</option><option>Option two</option></select>
+          </div>
+          <div class="col-md-4">
+            <fieldset>
+              <legend class="form-label">Radio group</legend>
+              <div class="form-check"><input class="form-check-input" type="radio" name="spike-radio" id="spike-r1" checked><label class="form-check-label" for="spike-r1">Option A</label></div>
+              <div class="form-check"><input class="form-check-input" type="radio" name="spike-radio" id="spike-r2"><label class="form-check-label" for="spike-r2">Option B</label></div>
+            </fieldset>
+          </div>
+          <div class="col-md-4">
+            <div class="form-check mt-md-4"><input class="form-check-input" type="checkbox" id="spike-check" checked><label class="form-check-label" for="spike-check">Checkbox</label></div>
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="spike-switch"><label class="form-check-label" for="spike-switch">Switch</label></div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="spike-textarea">Textarea</label>
+            <textarea class="form-control" id="spike-textarea" rows="3"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+{% call dialog("spike-dialog", "Dialog component", confirm_label="Confirm", confirm_disabled_reason="Demonstration only") %}
+  <p class="mb-0">Bootstrap modal via Tabler JS. Focus is trapped while open and returns to the trigger on close.</p>
+{% endcall %}
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="spike-offcanvas" aria-labelledby="spike-offcanvas-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title h3" id="spike-offcanvas-title">Offcanvas panel</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body">Pattern for the contextual AI assistant sidebar (P1).</div>
+</div>
+{% endblock %}

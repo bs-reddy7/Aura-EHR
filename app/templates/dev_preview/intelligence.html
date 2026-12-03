@@ -1,0 +1,57 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, empty_state, alert, pill, button %}
+
+{% block content %}
+{{ page_header("AURA Intelligence", "Briefings, record-grounded questions and documentation drafts. AI output is untrusted until a physician approves it.") }}
+
+<div class="aura-split">
+  <div class="d-grid gap-3">
+    <section class="card">
+      <header class="card-header d-flex justify-content-between align-items-center">
+        <div><h2 class="card-title">Draft review</h2><p class="card-subtitle mb-0">Side-by-side review of a draft and the record versions it cites</p></div>
+        {{ pill("Layout only", "neutral") }}
+      </header>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-7">
+            <div class="aura-eyebrow">Draft (editable before approval)</div>
+            <div class="aura-placeholder-block">Draft text area — no content. Generated drafts arrive in Milestone 5.</div>
+          </div>
+          <div class="col-md-5">
+            <div class="aura-eyebrow">Cited sources</div>
+            <div class="aura-placeholder-block">Cited record versions. Valid citations show where to look — they do not prove a statement is correct.</div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 justify-content-end mt-3">
+          {{ button("Reject", "outline", disabled=True, disabled_reason="Milestone 5") }}
+          {{ button("Approve and sign", "primary", icon_name="check", disabled=True, disabled_reason="Milestone 5") }}
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">Drafts awaiting review</h2></header>
+      {{ empty_state("inbox", "No drafts to review", "Documentation drafts you request will wait here until you approve, edit or reject them.") }}
+    </section>
+  </div>
+
+  <aside class="aura-panel-sticky" aria-label="AI assistant">
+    <section class="card">
+      <header class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex gap-2 align-items-center">{{ icon("sparkles") }}<h2 class="card-title">Assistant</h2></div>
+        {{ pill("Unavailable", "warning", dot=True) }}
+      </header>
+      <div class="card-body d-grid gap-3">
+        {{ alert("info", "External inference disabled", "AI features are not implemented yet (Milestone 5). When available, external inference stays off by default and only curated synthetic demo data may be sent.") }}
+        <div>
+          <label class="form-label" for="ai-question">Ask about this patient</label>
+          <select id="ai-question" class="form-select" disabled aria-describedby="ai-question-hint">
+            <option>Curated question picker (external mode)</option>
+          </select>
+          <div class="form-hint" id="ai-question-hint">Disabled — not implemented.</div>
+        </div>
+        {{ button("Generate briefing", "outline", icon_name="sparkles", disabled=True, disabled_reason="Milestone 5") }}
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

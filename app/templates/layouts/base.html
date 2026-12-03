@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}AURA{% endblock %} · AURA EHR</title>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  {% block head_scripts %}{% endblock %}
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tabler-1.8.1/tabler.min.css') }}">
+  {% block vendor_css %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aura.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to content</a>
+  {% block body %}{% endblock %}
+
+  <div class="aura-toast-region" id="aura-toast-region" aria-live="polite" aria-atomic="false"></div>
+  <template id="aura-toast-template">
+    <div class="toast" role="status" aria-live="polite" aria-atomic="true">
+      <div class="toast-header">
+        <strong class="me-auto" data-toast-title></strong>
+        <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+      <div class="toast-body" data-toast-body></div>
+    </div>
+  </template>
+
+  <script src="{{ url_for('static', filename='vendor/tabler-1.8.1/tabler.min.js') }}" defer></script>
+  {% block vendor_js %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/aura.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,49 @@
+{% extends "layouts/base.html" %}
+{% from "components/ui.html" import icon, brand, theme_switch, preview_banner, pill %}
+{#- Application shell. In Milestone 1 it is rendered only by the development preview. -#}
+
+{% block body_class %}aura-app{% endblock %}
+
+{% block body %}
+<div class="aura-shell">
+  <aside class="aura-sidebar" id="aura-sidebar" aria-label="Application">
+    <div class="aura-sidebar-head">
+      {{ brand(url_for("dev_preview.index"), sub="Clinical") }}
+      <button type="button" class="btn btn-ghost btn-icon-only aura-sidebar-close d-lg-none" data-aura-sidebar-close aria-label="Close navigation">{{ icon("x") }}</button>
+    </div>
+    <nav class="aura-sidebar-nav" aria-label="Sections">
+      {% block sidebar_nav %}{% endblock %}
+    </nav>
+    <div class="aura-sidebar-foot">
+      {% block sidebar_foot %}{% endblock %}
+    </div>
+  </aside>
+  <div class="aura-backdrop" id="aura-backdrop" hidden></div>
+
+  <div class="aura-main">
+    {% block banner %}{% endblock %}
+    <header class="aura-topbar">
+      <button type="button" class="btn btn-ghost btn-icon-only" data-aura-sidebar-toggle aria-controls="aura-sidebar" aria-expanded="true" aria-label="Toggle navigation">
+        {{ icon("layout-sidebar-left-collapse") }}
+      </button>
+      <div class="aura-topbar-sep d-none d-sm-block" aria-hidden="true"></div>
+      <div class="aura-topbar-title">{% block topbar_title %}{% endblock %}</div>
+      <div class="aura-topbar-actions">
+        {% block topbar_actions %}{% endblock %}
+        {{ theme_switch() }}
+        <div class="dropdown">
+          <button type="button" class="btn btn-ghost btn-icon-only" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+            <span class="aura-avatar">{{ icon("user", "aura-icon-sm") }}</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end">
+            {% block account_menu %}{% endblock %}
+          </div>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="aura-content" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

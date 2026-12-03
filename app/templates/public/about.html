@@ -1,0 +1,59 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon, pill %}
+{% block title %}About AURA{% endblock %}
+
+{% block content %}
+<section class="aura-section-tight">
+  <div class="container-xl">
+    <div class="row">
+      <div class="col-lg-8 aura-prose">
+        <div class="aura-eyebrow">About us</div>
+        <h1>About AURA</h1>
+        <p class="lead text-muted mt-3">AURA — Intelligent Electronic Health Record — is a university Health Informatics project exploring how a secure, physician-first EHR can use AI responsibly.</p>
+
+        <h2>Our goal</h2>
+        <p>Build a usable electronic health record from a physician's perspective, in which security is a design constraint rather than an afterthought. AURA will undergo authorised security testing by other university teams; its controls and limitations are documented openly.</p>
+
+        <h2>What we are building</h2>
+      </div>
+    </div>
+    <div class="row g-4 mt-1">
+      <div class="col-md-4"><div class="card h-100"><div class="card-body">
+        <div class="aura-feature-icon">{{ icon("stethoscope") }}</div>
+        <h3 class="h3">AURA Clinical</h3>
+        <p class="mb-0 text-muted">Patient management and complete electronic records with secure medical images.</p>
+      </div></div></div>
+      <div class="col-md-4"><div class="card h-100"><div class="card-body">
+        <div class="aura-feature-icon">{{ icon("sparkles") }}</div>
+        <h3 class="h3">AURA Intelligence</h3>
+        <p class="mb-0 text-muted">Provider-independent AI assistance with mandatory physician review.</p>
+      </div></div></div>
+      <div class="col-md-4"><div class="card h-100"><div class="card-body">
+        <div class="aura-feature-icon">{{ icon("shield-check") }}</div>
+        <h3 class="h3">AURA Sentinel</h3>
+        <p class="mb-0 text-muted">Audit logging, record integrity verification and tamper detection.</p>
+      </div></div></div>
+    </div>
+
+    <div class="row mt-5">
+      <div class="col-lg-8 aura-prose">
+        <h2>Technology</h2>
+        <p>Python Flask, SQLite with SQLAlchemy, Jinja2 templates, Tabler (Bootstrap 5), vanilla JavaScript and Chart.js, served locally by Waitress. Every front-end asset is hosted locally; AURA makes no external requests by default.</p>
+
+        <h2>Project status</h2>
+        <p>{{ pill("Milestone 1", "accent", dot=True) }} Foundation and interface. Authentication, clinical records, integrity verification and AI features are being implemented in subsequent milestones and are not yet available.</p>
+
+        <h2>Team</h2>
+        <p>Team member names and roles will be added by the project team.</p>
+
+        <h2>Responsible use</h2>
+        <ul>
+          <li>Synthetic patient data only — never real patient information.</li>
+          <li>AI output is assistance, not clinical advice, and always requires physician review.</li>
+          <li>AURA is an academic prototype and is not certified for clinical use.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

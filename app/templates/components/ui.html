@@ -1,0 +1,176 @@
+{#- AURA component macros. Autoescaping stays on; never mark content as safe HTML. -#}
+
+{% macro icon(name, cls="", label=None) -%}
+<svg class="aura-icon {{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true" focusable="false"{% endif %}><use href="{{ url_for('static', filename='vendor/tabler-icons-3.55.0/sprite.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand(href, sub=None) -%}
+<a class="aura-brand" href="{{ href }}" aria-label="AURA home">
+  <span class="aura-brand-mark">{{ icon("activity") }}</span>
+  <span class="aura-brand-text">AURA{% if sub %} <span class="aura-brand-sub">{{ sub }}</span>{% endif %}</span>
+</a>
+{%- endmacro %}
+
+{% macro page_header(title, description=None, eyebrow=None) -%}
+<div class="aura-page-header">
+  <div>
+    {% if eyebrow %}<div class="aura-eyebrow">{{ eyebrow }}</div>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if description %}<p>{{ description }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="aura-page-actions">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro button(label, variant="primary", icon_name=None, type="button", disabled=False, disabled_reason=None, href=None, attrs={}) -%}
+{%- set cls = "btn btn-" ~ variant -%}
+{% if href and not disabled %}
+<a class="{{ cls }}" href="{{ href }}"{% for k, v in attrs.items() %} {{ k }}="{{ v }}"{% endfor %}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></a>
+{% else %}
+<button class="{{ cls }}" type="{{ type }}"{% if disabled %} disabled aria-disabled="true"{% endif %}{% if disabled_reason %} title="{{ disabled_reason }}"{% endif %}{% for k, v in attrs.items() %} {{ k }}="{{ v }}"{% endfor %}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></button>
+{% endif %}
+{%- endmacro %}
+
+{% macro card(title=None, subtitle=None, cls="", body_cls="") -%}
+<section class="card {{ cls }}">
+  {% if title %}
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">{{ title }}</h2>
+      {% if subtitle %}<p class="card-subtitle mb-0">{{ subtitle }}</p>{% endif %}
+    </div>
+  </header>
+  {% endif %}
+  <div class="card-body {{ body_cls }}">{{ caller() if caller }}</div>
+</section>
+{%- endmacro %}
+
+{% macro alert(kind, title=None, body=None) -%}
+{%- set icons = {"info": "info-circle", "success": "circle-check", "warning": "alert-triangle", "danger": "alert-circle"} -%}
+<div class="aura-alert aura-alert-{{ kind }}" role="{{ 'alert' if kind == 'danger' else 'status' }}">
+  {{ icon(icons.get(kind, "info-circle")) }}
+  <div>
+    {% if title %}<div class="aura-alert-title">{{ title }}</div>{% endif %}
+    {% if body %}<p>{{ body }}</p>{% endif %}
+    {% if caller %}{{ caller() }}{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro empty_state(icon_name, title, text, action_label=None, action_href=None, action_disabled_reason=None) -%}
+<div class="aura-empty">
+  <div class="aura-empty-icon">{{ icon(icon_name) }}</div>
+  <h3>{{ title }}</h3>
+  <p>{{ text }}</p>
+  {% if action_label %}
+    {{ button(action_label, "outline", href=action_href, disabled=action_disabled_reason is not none, disabled_reason=action_disabled_reason) }}
+    {% if action_disabled_reason %}<p class="small">{{ action_disabled_reason }}</p>{% endif %}
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro skeleton_rows(count=3, label="Loading") -%}
+<div aria-busy="true" aria-live="polite">
+  <span class="visually-hidden">{{ label }}…</span>
+  {% for _ in range(count) %}
+  <div class="aura-skeleton-row" aria-hidden="true">
+    <span class="aura-skeleton aura-skeleton-w-80"></span>
+    <span class="aura-skeleton aura-skeleton-w-60"></span>
+    <span class="aura-skeleton aura-skeleton-w-40"></span>
+    <span class="aura-skeleton aura-skeleton-w-60"></span>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro pill(text, kind="neutral", dot=False) -%}
+<span class="aura-pill aura-pill-{{ kind }}">{% if dot %}<span class="aura-pill-dot" aria-hidden="true"></span>{% endif %}{{ text }}</span>
+{%- endmacro %}
+
+{% macro theme_switch(id="theme") -%}
+<div class="aura-theme-switch" role="radiogroup" aria-label="Colour theme" data-aura-theme-switch>
+  <button type="button" role="radio" aria-checked="false" data-theme-value="light" title="Light theme" aria-label="Light theme">{{ icon("sun") }}</button>
+  <button type="button" role="radio" aria-checked="false" data-theme-value="dark" title="Dark theme" aria-label="Dark theme">{{ icon("moon") }}</button>
+  <button type="button" role="radio" aria-checked="false" data-theme-value="system" title="System theme" aria-label="System theme">{{ icon("device-desktop") }}</button>
+</div>
+{%- endmacro %}
+
+{% macro dialog(id, title, confirm_label=None, confirm_disabled_reason=None) -%}
+<div class="modal fade" id="{{ id }}" tabindex="-1" aria-labelledby="{{ id }}-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="{{ id }}-title">{{ title }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">{{ caller() if caller }}</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-bs-dismiss="modal">Cancel</button>
+        {% if confirm_label %}{{ button(confirm_label, "primary", disabled=confirm_disabled_reason is not none, disabled_reason=confirm_disabled_reason) }}{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+{#- Form fields (WTForms). Errors are linked with aria-describedby. -#}
+{% macro field(f, help=None, placeholder=None, autocomplete=None, type=None, extra={}) -%}
+{%- set described = [] -%}
+{%- if help %}{% set _ = described.append(f.id ~ "-help") %}{% endif -%}
+{%- if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif -%}
+<div class="aura-field">
+  {{ f.label(class_="form-label") }}
+  {% set kwargs = {"class_": "form-control" ~ (" is-invalid" if f.errors else "")} %}
+  {% if placeholder %}{% set _ = kwargs.update({"placeholder": placeholder}) %}{% endif %}
+  {% if autocomplete %}{% set _ = kwargs.update({"autocomplete": autocomplete}) %}{% endif %}
+  {% if type %}{% set _ = kwargs.update({"type": type}) %}{% endif %}
+  {% if described %}{% set _ = kwargs.update({"aria-describedby": described | join(" ")}) %}{% endif %}
+  {% if f.errors %}{% set _ = kwargs.update({"aria-invalid": "true"}) %}{% endif %}
+  {% set _ = kwargs.update(extra) %}
+  {{ f(**kwargs) }}
+  {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
+  {% if f.errors %}<div class="invalid-feedback d-block" id="{{ f.id }}-error">{{ f.errors | join(" ") }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro select_field(f, help=None) -%}
+<div class="aura-field">
+  {{ f.label(class_="form-label") }}
+  {{ f(class_="form-select" ~ (" is-invalid" if f.errors else ""), **({"aria-describedby": f.id ~ "-help"} if help else {})) }}
+  {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
+  {% if f.errors %}<div class="invalid-feedback d-block">{{ f.errors | join(" ") }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro password_field(f, autocomplete="current-password", help=None, meter_min=None) -%}
+<div class="aura-field">
+  {{ f.label(class_="form-label") }}
+  <div class="aura-password">
+    {{ f(class_="form-control" ~ (" is-invalid" if f.errors else ""), autocomplete=autocomplete, spellcheck="false", autocapitalize="off", **({"aria-describedby": f.id ~ "-help"} if help or meter_min else {})) }}
+    <button type="button" class="btn btn-ghost btn-icon-only btn-sm aura-password-toggle" data-aura-password-toggle aria-controls="{{ f.id }}" aria-pressed="false" aria-label="Show password">{{ icon("eye") }}</button>
+  </div>
+  {% if meter_min %}
+  <div class="aura-meter" data-aura-length-meter data-for="{{ f.id }}" data-min="{{ meter_min }}">
+    <div class="aura-meter-track" aria-hidden="true"><div class="aura-meter-fill"></div></div>
+    <span data-aura-meter-text aria-live="polite">0 / {{ meter_min }} characters minimum</span>
+  </div>
+  {% endif %}
+  {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
+  {% if f.errors %}<div class="invalid-feedback d-block">{{ f.errors | join(" ") }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro checkbox(f, help=None) -%}
+<div class="aura-field form-check">
+  {{ f(class_="form-check-input" ~ (" is-invalid" if f.errors else "")) }}
+  {{ f.label(class_="form-check-label") }}
+  {% if help %}<div class="form-hint">{{ help }}</div>{% endif %}
+  {% if f.errors %}<div class="invalid-feedback d-block">{{ f.errors | join(" ") }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro preview_banner(text) -%}
+<div class="aura-preview-banner" role="note">
+  {{ icon("eye") }}<strong>UI preview</strong><span>{{ text }}</span>
+</div>
+{%- endmacro %}

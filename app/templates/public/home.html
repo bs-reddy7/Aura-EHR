@@ -1,0 +1,91 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon, pill %}
+{% block title %}Secure, physician-first health records{% endblock %}
+
+{% block content %}
+<section class="aura-hero">
+  <div class="container-xl">
+    <div class="aura-kicker">{{ pill("University Health Informatics project", "accent", dot=True) }}</div>
+    <h1>Health records built around the physician.</h1>
+    <p class="lead">
+      AURA is a locally hosted electronic health record that combines clear clinical workflows,
+      physician-reviewed AI assistance and cryptographic record integrity — designed to keep each
+      doctor's patients strictly their own.
+    </p>
+    <div class="aura-hero-actions">
+      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Register as a doctor {{ icon("arrow-right") }}</a>
+      <a class="btn btn-outline btn-lg" href="{{ url_for('public.about_ehr') }}">What is an EHR?</a>
+    </div>
+  </div>
+</section>
+
+<section class="aura-section" aria-labelledby="subsystems-title">
+  <div class="container-xl">
+    <div class="row mb-5">
+      <div class="col-lg-7">
+        <div class="aura-eyebrow">Three subsystems</div>
+        <h2 id="subsystems-title">One record, three responsibilities.</h2>
+      </div>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <article class="card h-100 aura-feature"><div class="card-body">
+          <div class="aura-feature-icon">{{ icon("stethoscope") }}</div>
+          <h3>AURA Clinical</h3>
+          <p>Patient records, encounters, medications, allergies, medical images, a longitudinal timeline and health trends — scoped to the treating doctor.</p>
+        </div></article>
+      </div>
+      <div class="col-md-4">
+        <article class="card h-100 aura-feature"><div class="card-body">
+          <div class="aura-feature-icon">{{ icon("sparkles") }}</div>
+          <h3>AURA Intelligence</h3>
+          <p>Patient briefings, record-grounded questions and documentation drafts. Every output is untrusted until a physician reviews and approves it.</p>
+        </div></article>
+      </div>
+      <div class="col-md-4">
+        <article class="card h-100 aura-feature"><div class="card-body">
+          <div class="aura-feature-icon">{{ icon("shield-check") }}</div>
+          <h3>AURA Sentinel</h3>
+          <p>Authenticated audit history, integrity verification of every record version and detection of unauthorised changes, deletion and rollback.</p>
+        </div></article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="aura-section" aria-labelledby="principles-title">
+  <div class="container-xl">
+    <div class="row g-5 align-items-start">
+      <div class="col-lg-5">
+        <div class="aura-eyebrow">Security by design</div>
+        <h2 id="principles-title">Principles, not promises.</h2>
+        <p class="mt-3">AURA is built for authorised adversarial testing. Its controls and their limits are documented openly — no system is unhackable, and AURA does not claim to be.</p>
+      </div>
+      <div class="col-lg-7">
+        <ul class="aura-list">
+          <li>{{ icon("lock") }}<span><strong>Deny by default.</strong> Every page requires authorisation unless explicitly public; doctors can only reach their own patients.</span></li>
+          <li>{{ icon("fingerprint") }}<span><strong>Authenticated records.</strong> Append-only versions signed with HMAC-SHA256, reconciled against a hash-chained audit log and protected checkpoints.</span></li>
+          <li>{{ icon("key") }}<span><strong>Strong authentication.</strong> Argon2id password hashing, long passphrases, revocable server-side sessions and single-use email tokens.</span></li>
+          <li>{{ icon("brain") }}<span><strong>Bounded AI.</strong> No database, file or tool access; external inference only for curated synthetic data; physician approval for every draft.</span></li>
+          <li>{{ icon("server") }}<span><strong>Local first.</strong> Runs on the physician's machine with no telemetry, no CDNs and no external services by default.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="aura-section-tight" aria-label="Data notice">
+  <div class="container-xl">
+    <div class="card"><div class="card-body d-flex flex-column flex-md-row gap-3 align-items-md-center justify-content-between">
+      <div class="d-flex gap-3 align-items-start">
+        <span class="aura-feature-icon mb-0">{{ icon("alert-triangle") }}</span>
+        <div>
+          <h2 class="h3 mb-1">Synthetic data only</h2>
+          <p class="mb-0">AURA is an academic prototype. Never enter real patient information.</p>
+        </div>
+      </div>
+      <a class="btn btn-outline" href="{{ url_for('public.about') }}">About the project</a>
+    </div></div>
+  </div>
+</section>
+{% endblock %}

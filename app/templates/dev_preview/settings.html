@@ -1,0 +1,40 @@
+{% extends "dev_preview/_layout.html" %}
+{% from "components/ui.html" import icon, page_header, theme_switch, pill, button %}
+
+{% block content %}
+{{ page_header("Settings", "Appearance preferences are stored only in this browser. Account and security settings arrive with authentication.") }}
+
+<section class="card mb-4">
+  <header class="card-header"><h2 class="card-title">Appearance</h2></header>
+  <div class="aura-setting">
+    <div>
+      <div class="aura-setting-title">Theme</div>
+      <p class="aura-setting-desc">Light, dark, or follow your operating system.</p>
+    </div>
+    {{ theme_switch() }}
+  </div>
+  <div class="aura-setting">
+    <div>
+      <div class="aura-setting-title">Sidebar</div>
+      <p class="aura-setting-desc">Use the toggle in the top bar to collapse the sidebar to icons. Your choice is remembered.</p>
+    </div>
+    {{ pill("Working", "accent", dot=True) }}
+  </div>
+</section>
+
+<section class="card">
+  <header class="card-header"><h2 class="card-title">Account and security</h2></header>
+  {% for title, desc in [
+    ("Change password", "Changing your password signs out all other sessions."),
+    ("Active sessions", "Review and revoke your server-side sessions."),
+    ("Multi-factor authentication", "Planned as P2; not available.")] %}
+  <div class="aura-setting">
+    <div>
+      <div class="aura-setting-title">{{ title }}</div>
+      <p class="aura-setting-desc">{{ desc }}</p>
+    </div>
+    {{ button("Manage", "outline", disabled=True, disabled_reason="Not implemented yet") }}
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}
