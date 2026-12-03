@@ -18,6 +18,7 @@ PUBLIC_ENDPOINTS: frozenset[str] = frozenset(
         "public.home",
         "public.about_ehr",
         "public.about",
+        "public.journey",
         "auth.login",
         "auth.register",
         "auth.forgot_password",

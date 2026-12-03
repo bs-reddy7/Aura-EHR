@@ -1,0 +1,273 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon %}
+
+{#- Neon "journey into the body". Purely decorative illustration: no data, no claims.
+    All art is inline SVG with classes; animation lives in css/journey.css and
+    js/journey.js (CSP-safe, no inline styles or scripts, no external requests). -#}
+
+{% block title %}Journey{% endblock %}
+{% block body_class %}jx-page{% endblock %}
+{% block vendor_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/journey.css') }}">{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/journey.js') }}" defer></script>{% endblock %}
+
+{#- A cartoon red blood cell, optionally with a face. -#}
+{% macro rbc(x, y, s=1, d="1", face=False) -%}
+<g transform="translate({{ x }} {{ y }}) scale({{ s }})"><g class="jx-float jx-d{{ d }}">
+  <ellipse class="jx-rbc" rx="26" ry="18"/><ellipse class="jx-rbc-dip" rx="13" ry="7"/>
+  {% if face %}<circle class="jx-eye" cx="-7" cy="-4" r="2.6"/><circle class="jx-eye" cx="7" cy="-4" r="2.6"/><path class="jx-smile" d="M-6 5 Q0 10 6 5"/>{% endif %}
+</g></g>
+{%- endmacro %}
+
+{% macro wbc(x, y, s=1, d="2") -%}
+<g transform="translate({{ x }} {{ y }}) scale({{ s }})"><g class="jx-float jx-d{{ d }}">
+  <path class="jx-wbc" d="M0 -24 Q9 -28 14 -19 Q24 -16 22 -6 Q29 2 21 10 Q20 22 8 21 Q0 28 -8 21 Q-20 22 -21 10 Q-29 2 -22 -6 Q-24 -16 -14 -19 Q-9 -28 0 -24Z"/>
+  <circle class="jx-wbc-core" cx="-4" cy="-2" r="8"/><circle class="jx-wbc-core" cx="7" cy="5" r="5"/>
+</g></g>
+{%- endmacro %}
+
+{% block content %}
+<div class="jx" data-jx data-scene="window" data-time="day" data-season="spring">
+
+  {# ------------------------------------------------ sticky neon stage (background) #}
+  <div class="jx-stage" aria-hidden="true">
+    <div class="jx-bg jx-bg-window"></div>
+    <div class="jx-bg jx-bg-body"></div>
+    <div class="jx-bg jx-bg-blood"></div>
+    <div class="jx-bg jx-bg-organs"></div>
+    <div class="jx-bg jx-bg-chemistry"></div>
+    <div class="jx-bg jx-bg-care"></div>
+    <div class="jx-grid"></div>
+    <div class="jx-motes">{% for i in range(18) %}<span class="jx-mote jx-m{{ i % 6 }}"></span>{% endfor %}</div>
+  </div>
+
+  {# ------------------------------------------------ progress navigation #}
+  <nav class="jx-progress" aria-label="Journey scenes">
+    {% for id, label in [("window", "Hospital window"), ("body", "Into the body"), ("blood", "Bloodstream"), ("organs", "Organs"), ("chemistry", "Chemistry"), ("care", "Back to care")] %}
+    <a class="jx-dot" href="#scene-{{ id }}" data-jx-dot="{{ id }}"{% if loop.first %} aria-current="step"{% endif %}><span class="visually-hidden">{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+
+  {# ================================================ 1. Hospital window #}
+  <section class="jx-scene" id="scene-window" data-jx-scene="window" aria-labelledby="jx-title">
+    <div class="jx-copy jx-layer-1">
+      <span class="jx-kicker">{{ icon("sparkles", "aura-icon-sm") }} AURA · a journey</span>
+      <h1 id="jx-title" class="jx-title">Look out of the window.<br><span class="jx-neon">Then step inside.</span></h1>
+      <p class="jx-lead">Scroll to travel from a hospital room into the bloodstream, past the organs and molecules, and back to the people who care for them.</p>
+      <p class="jx-clock" aria-live="polite">{{ icon("clock", "aura-icon-sm") }} <span data-jx-clock>Your window follows your local time and season.</span></p>
+      <a class="jx-cta" href="#scene-body">{{ icon("chevron-down") }}<span>Start the journey</span></a>
+    </div>
+
+    <div class="jx-art jx-layer-2" aria-hidden="true">
+      <svg class="jx-window" viewBox="0 0 420 380" role="presentation">
+        <defs>
+          <linearGradient id="jx-sky-dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a6b"/><stop offset=".55" stop-color="#f472b6"/><stop offset="1" stop-color="#fdba74"/></linearGradient>
+          <linearGradient id="jx-sky-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a5f3fc"/></linearGradient>
+          <linearGradient id="jx-sky-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset=".5" stop-color="#c026d3"/><stop offset="1" stop-color="#fb923c"/></linearGradient>
+          <linearGradient id="jx-sky-night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient>
+          <clipPath id="jx-glass"><rect x="40" y="30" width="340" height="240" rx="10"/></clipPath>
+        </defs>
+
+        <g clip-path="url(#jx-glass)">
+          <rect class="jx-sky" x="40" y="30" width="340" height="240"/>
+          <g class="jx-stars">{% for x, y in [(70,60),(110,90),(160,50),(205,80),(250,45),(300,70),(345,55),(90,130),(330,120),(230,115)] %}<circle class="jx-star jx-s{{ loop.index % 3 }}" cx="{{ x }}" cy="{{ y }}" r="1.8"/>{% endfor %}</g>
+          <g class="jx-sun"><circle class="jx-sun-glow" cx="300" cy="110" r="38"/><circle class="jx-sun-core" cx="300" cy="110" r="24"/></g>
+          <g class="jx-moon"><circle class="jx-moon-core" cx="110" cy="90" r="20"/><circle class="jx-moon-cut" cx="120" cy="82" r="17"/></g>
+          <g class="jx-clouds">
+            <g class="jx-cloud jx-c1"><circle cx="90" cy="110" r="16"/><circle cx="110" cy="102" r="20"/><circle cx="132" cy="112" r="15"/><rect x="78" y="110" width="66" height="16" rx="8"/></g>
+            <g class="jx-cloud jx-c2"><circle cx="250" cy="160" r="12"/><circle cx="266" cy="152" r="16"/><circle cx="284" cy="161" r="11"/><rect x="240" y="160" width="54" height="12" rx="6"/></g>
+          </g>
+          <path class="jx-hills-far" d="M40 230 Q110 190 180 222 T320 210 T380 220 V270 H40Z"/>
+          <g class="jx-city">{% for x, h in [(60,40),(84,62),(112,34),(136,80),(170,52),(200,70),(232,44),(258,90),(292,58),(322,76),(350,46)] %}<rect x="{{ x }}" y="{{ 270 - h }}" width="22" height="{{ h }}" rx="2"/>{% endfor %}</g>
+          <g class="jx-city-lights">{% for x, y in [(90,220),(142,200),(146,226),(206,215),(264,190),(270,214),(298,224),(328,206),(356,238)] %}<rect x="{{ x }}" y="{{ y }}" width="5" height="5" rx="1"/>{% endfor %}</g>
+          <path class="jx-hills-near" d="M40 250 Q120 228 210 248 T380 244 V270 H40Z"/>
+          <g class="jx-snow">{% for i in range(26) %}<circle class="jx-flake jx-f{{ i % 5 }}" cx="{{ 46 + (i * 53) % 330 }}" cy="{{ 20 + (i * 37) % 90 }}" r="{{ 1.6 + (i % 3) * 0.7 }}"/>{% endfor %}</g>
+          <rect class="jx-glass-shine" x="40" y="30" width="340" height="240"/>
+        </g>
+
+        <rect class="jx-frame" x="30" y="20" width="360" height="260" rx="16"/>
+        <path class="jx-mullion" d="M210 30 V270 M40 150 H380"/>
+        <rect class="jx-sill" x="14" y="282" width="392" height="18" rx="6"/>
+
+        {# flowers in a vase #}
+        <g class="jx-flowers">
+          <path class="jx-stem" d="M82 282 Q78 246 70 226 M90 282 Q92 240 96 218 M98 282 Q108 250 120 232"/>
+          <path class="jx-leaf" d="M80 258 Q66 252 64 240 Q76 244 80 258Z M96 252 Q110 246 112 234 Q100 238 96 252Z"/>
+          <g class="jx-bloom jx-b1"><circle cx="70" cy="222" r="7"/><circle cx="62" cy="218" r="6"/><circle cx="78" cy="218" r="6"/><circle cx="66" cy="229" r="6"/><circle cx="74" cy="229" r="6"/><circle class="jx-bloom-core" cx="70" cy="222" r="4"/></g>
+          <g class="jx-bloom jx-b2"><circle cx="96" cy="212" r="7"/><circle cx="88" cy="208" r="6"/><circle cx="104" cy="208" r="6"/><circle cx="92" cy="219" r="6"/><circle cx="100" cy="219" r="6"/><circle class="jx-bloom-core" cx="96" cy="212" r="4"/></g>
+          <g class="jx-bloom jx-b3"><circle cx="120" cy="228" r="6"/><circle cx="113" cy="225" r="5"/><circle cx="127" cy="225" r="5"/><circle cx="116" cy="234" r="5"/><circle cx="124" cy="234" r="5"/><circle class="jx-bloom-core" cx="120" cy="228" r="3.4"/></g>
+          <path class="jx-vase" d="M74 282 Q70 262 80 256 H100 Q110 262 106 282Z"/>
+        </g>
+
+        {# stethoscope draped over the sill #}
+        <g class="jx-stetho">
+          <path class="jx-tube" d="M250 282 Q246 318 280 326 Q318 332 322 300 Q324 282 312 276 M250 282 Q262 268 276 270"/>
+          <circle class="jx-chest" cx="322" cy="300" r="11"/><circle class="jx-chest-in" cx="322" cy="300" r="5"/>
+          <circle class="jx-ear" cx="276" cy="270" r="4"/>
+        </g>
+
+        {# pill bottle #}
+        <g class="jx-bottle"><rect class="jx-bottle-body" x="186" y="250" width="30" height="32" rx="5"/><rect class="jx-bottle-cap" x="183" y="242" width="36" height="10" rx="3"/><rect class="jx-bottle-label" x="191" y="260" width="20" height="12" rx="2"/></g>
+      </svg>
+    </div>
+  </section>
+
+  {# ================================================ 2. Into the body (pseudo-3D) #}
+  <section class="jx-scene" id="scene-body" data-jx-scene="body" aria-labelledby="jx-h-body">
+    <div class="jx-copy jx-layer-1">
+      <span class="jx-kicker">01 · Into the body</span>
+      <h2 id="jx-h-body" class="jx-h2">Every record is <span class="jx-neon">a person.</span></h2>
+      <p>A health record is not a spreadsheet. Behind every entry is a body that breathes, beats and heals. We built AURA with that in mind.</p>
+    </div>
+    <div class="jx-art jx-layer-2" aria-hidden="true">
+      <div class="jx-3d">
+        <div class="jx-3d-spin">
+          {% for layer in ["back", "mid", "front"] %}
+          <svg class="jx-body jx-body-{{ layer }}" viewBox="0 0 200 300" role="presentation">
+            <circle class="jx-b-head" cx="100" cy="38" r="26"/>
+            <path class="jx-b-torso" d="M100 66 Q66 70 62 92 L58 176 Q100 194 142 176 L138 92 Q134 70 100 66Z"/>
+            <path class="jx-b-limb" d="M64 92 Q40 128 34 178 M136 92 Q160 128 166 178 M82 182 Q78 232 74 286 M118 182 Q122 232 126 286"/>
+            {% if layer == "front" %}
+            <path class="jx-b-lung" d="M84 96 Q72 104 74 140 Q86 146 94 136 L94 100Z M116 96 Q128 104 126 140 Q114 146 106 136 L106 100Z"/>
+            <path class="jx-b-heart" d="M104 126 C104 120 112 118 114 124 C116 118 124 120 124 126 C124 134 114 140 114 142 C114 140 104 134 104 126Z"/>
+            <path class="jx-b-vein" d="M100 66 V176 M100 150 Q88 168 82 182 M100 150 Q112 168 118 182"/>
+            {% endif %}
+          </svg>
+          {% endfor %}
+        </div>
+        <div class="jx-scanline"></div>
+        <div class="jx-floor"></div>
+      </div>
+    </div>
+  </section>
+
+  {# ================================================ 3. Bloodstream #}
+  <section class="jx-scene" id="scene-blood" data-jx-scene="blood" aria-labelledby="jx-h-blood">
+    <div class="jx-copy jx-layer-1">
+      <span class="jx-kicker">02 · The bloodstream</span>
+      <h2 id="jx-h-blood" class="jx-h2">Five million cells <span class="jx-neon">per drop.</span></h2>
+      <p>Red cells carry oxygen, white cells stand guard and platelets patch every leak. Clinical data deserves the same kind of quiet, constant protection.</p>
+    </div>
+    <div class="jx-art jx-layer-2" aria-hidden="true">
+      <svg class="jx-blood" viewBox="0 0 420 320" role="presentation">
+        <path class="jx-vessel" d="M-10 60 Q120 10 220 70 T430 50 V270 Q300 320 200 260 T-10 280Z"/>
+        <path class="jx-flow" d="M-10 160 Q120 120 220 170 T430 150"/>
+        <path class="jx-flow jx-flow-2" d="M-10 200 Q140 170 230 210 T430 190"/>
+        {{ rbc(70, 120, 1.1, "1", True) }}
+        {{ rbc(160, 190, 0.9, "2") }}
+        {{ rbc(250, 110, 1.2, "3", True) }}
+        {{ rbc(330, 200, 1, "4") }}
+        {{ rbc(110, 230, 0.8, "5") }}
+        {{ rbc(380, 120, 0.7, "2") }}
+        {{ rbc(210, 240, 1, "1", True) }}
+        {{ wbc(300, 150, 1.1, "3") }}
+        {{ wbc(40, 200, 0.7, "4") }}
+        {% for x, y in [(130, 90), (200, 150), (280, 250), (360, 90), (60, 260)] %}<g transform="translate({{ x }} {{ y }})"><g class="jx-float jx-d{{ loop.index }}"><path class="jx-platelet" d="M-6 0 Q-4 -5 2 -4 Q7 -2 6 2 Q3 6 -2 5 Q-7 3 -6 0Z"/></g></g>{% endfor %}
+      </svg>
+    </div>
+  </section>
+
+  {# ================================================ 4. Organs #}
+  <section class="jx-scene" id="scene-organs" data-jx-scene="organs" aria-labelledby="jx-h-organs">
+    <div class="jx-copy jx-layer-1">
+      <span class="jx-kicker">03 · The organs</span>
+      <h2 id="jx-h-organs" class="jx-h2">Heart, lungs, brain — <span class="jx-neon">one story.</span></h2>
+      <p>Each organ has its own history of readings, notes and images. A good record lets a physician see that history at a glance.</p>
+    </div>
+    <div class="jx-art jx-layer-2" aria-hidden="true">
+      <svg class="jx-organs" viewBox="0 0 420 320" role="presentation">
+        <g class="jx-organ jx-brain" transform="translate(210 70)">
+          <path class="jx-o-brain" d="M-46 6 Q-56 -20 -34 -32 Q-26 -52 -2 -46 Q14 -58 32 -44 Q56 -40 52 -14 Q64 6 44 20 Q38 38 14 34 Q0 44 -16 34 Q-42 36 -46 6Z"/>
+          <path class="jx-o-fold" d="M-30 -16 Q-16 -26 -6 -14 Q4 -2 16 -12 Q28 -22 38 -8 M-34 10 Q-20 2 -8 12 Q6 22 20 10 Q30 2 42 10 M-2 -44 Q-8 -28 4 -18"/>
+        </g>
+        <g class="jx-organ jx-lungs" transform="translate(110 200)">
+          <path class="jx-o-lung" d="M-6 -40 Q-40 -40 -46 4 Q-50 40 -20 42 Q-6 42 -4 20Z M6 -40 Q40 -40 46 4 Q50 40 20 42 Q6 42 4 20Z"/>
+          <path class="jx-o-airway" d="M0 -56 V-24 M0 -24 Q-10 -14 -20 -10 M0 -24 Q10 -14 20 -10 M-20 -10 Q-28 2 -30 14 M20 -10 Q28 2 30 14"/>
+        </g>
+        <g class="jx-organ jx-heart" transform="translate(310 200)">
+          <path class="jx-o-heart" d="M0 -18 C0 -44 -44 -46 -44 -14 C-44 14 -10 32 0 46 C10 32 44 14 44 -14 C44 -46 0 -44 0 -18Z"/>
+          <path class="jx-o-ecg" d="M-70 80 H-30 L-22 66 L-12 96 L-2 52 L8 88 L16 80 H70"/>
+          <circle class="jx-eye" cx="-12" cy="-4" r="3.4"/><circle class="jx-eye" cx="12" cy="-4" r="3.4"/><path class="jx-smile" d="M-8 8 Q0 15 8 8"/>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  {# ================================================ 5. Chemistry #}
+  <section class="jx-scene" id="scene-chemistry" data-jx-scene="chemistry" aria-labelledby="jx-h-chem">
+    <div class="jx-copy jx-layer-1">
+      <span class="jx-kicker">04 · Chemistry</span>
+      <h2 id="jx-h-chem" class="jx-h2">Down to the <span class="jx-neon">molecules.</span></h2>
+      <p>Glucose, haemoglobin, DNA. Medicine is chemistry you can measure, and every measurement is a version in the record that should never silently change.</p>
+    </div>
+    <div class="jx-art jx-layer-2" aria-hidden="true">
+      <svg class="jx-chem" viewBox="0 0 420 320" role="presentation">
+        <g transform="translate(110 100)"><g class="jx-ring">
+          <path class="jx-hex" d="M0 -40 L35 -20 L35 20 L0 40 L-35 20 L-35 -20Z"/>
+          <path class="jx-hex-in" d="M0 -26 L22 -13 M22 13 L0 26 M-22 13 L-22 -13"/>
+          {% for x, y in [(0,-40),(35,-20),(35,20),(0,40),(-35,20),(-35,-20)] %}<circle class="jx-atom" cx="{{ x }}" cy="{{ y }}" r="6"/>{% endfor %}
+        </g></g>
+        <g class="jx-orbit-group" transform="translate(310 100)">
+          <circle class="jx-nucleus" r="12"/>
+          <ellipse class="jx-orbit" rx="46" ry="16"/>
+          <ellipse class="jx-orbit" rx="46" ry="16" transform="rotate(60)"/>
+          <ellipse class="jx-orbit" rx="46" ry="16" transform="rotate(-60)"/>
+          <g class="jx-electron-spin"><circle class="jx-electron" cx="46" cy="0" r="4"/></g>
+          <g transform="rotate(60)"><g class="jx-electron-spin jx-spin-2"><circle class="jx-electron" cx="46" cy="0" r="4"/></g></g>
+        </g>
+        <g class="jx-dna" transform="translate(210 230)">
+          {% for i in range(13) %}
+          <g transform="translate({{ -150 + i * 25 }} 0)"><g class="jx-rung"><line class="jx-rung-line" y1="-30" y2="30"/><circle class="jx-base-a" cy="-30" r="5"/><circle class="jx-base-b" cy="30" r="5"/></g></g>
+          {% endfor %}
+        </g>
+        <g class="jx-flask" transform="translate(370 250)">
+          <path class="jx-flask-glass" d="M-10 -44 V-16 L-30 30 Q-32 38 -24 38 H24 Q32 38 30 30 L10 -16 V-44Z"/>
+          <path class="jx-flask-liquid" d="M-20 10 L-28 30 Q-30 36 -24 36 H24 Q30 36 28 30 L20 10Z"/>
+          {% for x, y in [(-6, 20), (6, 26), (0, 6)] %}<circle class="jx-bubble jx-bb{{ loop.index }}" cx="{{ x }}" cy="{{ y }}" r="3"/>{% endfor %}
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  {# ================================================ 6. Back to care #}
+  <section class="jx-scene" id="scene-care" data-jx-scene="care" aria-labelledby="jx-h-care">
+    <div class="jx-copy jx-layer-1">
+      <span class="jx-kicker">05 · Back to care</span>
+      <h2 id="jx-h-care" class="jx-h2">And back to <span class="jx-neon">the people who heal.</span></h2>
+      <p>Tools, flowers and a steady hand. AURA is a university prototype of a calm, secure record for the physicians who use them. Synthetic data only.</p>
+      <div class="jx-actions">
+        <a class="jx-cta" href="{{ url_for('public.about') }}">{{ icon("arrow-right") }}<span>About AURA</span></a>
+        <a class="jx-cta jx-cta-ghost" href="{{ url_for('public.about_ehr') }}"><span>What is an EHR?</span></a>
+      </div>
+    </div>
+    <div class="jx-art jx-layer-2" aria-hidden="true">
+      <svg class="jx-care" viewBox="0 0 420 320" role="presentation">
+        <g transform="translate(90 90) rotate(-20)"><g class="jx-tool jx-t1">
+          <rect class="jx-syringe" x="-50" y="-9" width="76" height="18" rx="4"/>
+          <path class="jx-syringe-fill" d="M-46 -5 H0 V5 H-46Z"/>
+          <path class="jx-syringe-detail" d="M26 0 H58 M-50 -14 V14 M-64 0 H-50 M-64 -10 V10"/>
+        </g></g>
+        <g transform="translate(320 80) rotate(25)"><g class="jx-tool jx-t2">
+          <rect class="jx-capsule-a" x="-30" y="-12" width="30" height="24" rx="12"/>
+          <rect class="jx-capsule-b" x="0" y="-12" width="30" height="24" rx="12"/>
+        </g></g>
+        <g transform="translate(300 220)"><g class="jx-tool jx-t3">
+          <rect class="jx-clip" x="-34" y="-44" width="68" height="88" rx="8"/>
+          <rect class="jx-clip-top" x="-14" y="-50" width="28" height="12" rx="4"/>
+          <path class="jx-clip-lines" d="M-22 -22 H22 M-22 -8 H22 M-22 6 H10 M-22 20 H16"/>
+          <path class="jx-check" d="M-6 32 L0 38 L12 26"/>
+        </g></g>
+        <g transform="translate(110 230)"><g class="jx-tool jx-t4">
+          <path class="jx-stem" d="M0 70 Q-4 30 -20 0 M0 70 Q2 20 6 -14 M0 70 Q10 36 30 10"/>
+          <g class="jx-bloom jx-b1"><circle cx="-20" cy="0" r="9"/><circle cx="-30" cy="-6" r="8"/><circle cx="-10" cy="-6" r="8"/><circle cx="-26" cy="8" r="8"/><circle cx="-14" cy="8" r="8"/><circle class="jx-bloom-core" cx="-20" cy="0" r="5"/></g>
+          <g class="jx-bloom jx-b2"><circle cx="6" cy="-14" r="9"/><circle cx="-4" cy="-20" r="8"/><circle cx="16" cy="-20" r="8"/><circle cx="0" cy="-6" r="8"/><circle cx="12" cy="-6" r="8"/><circle class="jx-bloom-core" cx="6" cy="-14" r="5"/></g>
+          <g class="jx-bloom jx-b3"><circle cx="30" cy="10" r="8"/><circle cx="21" cy="5" r="7"/><circle cx="39" cy="5" r="7"/><circle cx="25" cy="17" r="7"/><circle cx="35" cy="17" r="7"/><circle class="jx-bloom-core" cx="30" cy="10" r="4.4"/></g>
+        </g></g>
+        <g transform="translate(210 150)"><g class="jx-tool jx-t5">
+          <path class="jx-tube" d="M-40 -40 Q-50 10 -10 26 Q30 40 40 0 M-40 -40 Q-30 -54 -16 -50 M40 0 Q46 -24 30 -30"/>
+          <circle class="jx-chest" cx="-10" cy="26" r="12"/><circle class="jx-chest-in" cx="-10" cy="26" r="5"/>
+        </g></g>
+      </svg>
+    </div>
+  </section>
+</div>
+{% endblock %}
