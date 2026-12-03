@@ -7,15 +7,17 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, g, redirect, render_template, request, url_for
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileField
 from wtforms import BooleanField, HiddenField, RadioField, SelectField, StringField, TextAreaField
 from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, Length
 
 from ..auth.forms import SPECIALTY_LABELS
 from ..services import accounts
-from ..services import access, records
+from ..security.ratelimit import RateLimited, limiter
+from ..services import access, images, records
 from ..services.entry_types import BY_SLUG, TYPES, EntryValidationError
 from ..services.transactions import audited_write, report_integrity_failure
 
@@ -63,7 +65,7 @@ def patient_detail(patient_id):
     if record is None:
         _not_found(patient_id)
     return render_template('clinical/patient_detail.html', patient=record.patient,
-                           sections=record.sections, withheld=record.withheld)
+                           sections=record.sections, images=record.images, withheld=record.withheld)
 
 
 @bp.route('/patients/<patient_id>/edit', methods=['GET', 'POST'])
@@ -301,6 +303,142 @@ def entry_delete(patient_id, entry_id):
 def entry_history(patient_id, entry_id):
     patient, entry, history = _load_entry(patient_id, entry_id, history=True)
     return render_template('clinical/entry_history.html', patient=patient, entry=entry, history=history)
+
+
+# --------------------------------------------------------------------------- medical images
+
+class ImageUploadForm(FlaskForm):
+    image = FileField('Image file (JPEG or PNG, up to 5 MB)')
+    caption = StringField('Caption')
+
+
+class ImageCaptionForm(FlaskForm):
+    caption = StringField('Caption')
+    expected_version_no = HiddenField()
+
+
+def _image_not_found(patient_id, image_id):
+    with audited_write() as tx:
+        tx.audit(action='IMAGE_ACCESS_DENIED', outcome='denied', actor_public_id=g.user.public_id,
+                 target_type='patient_image', target_public_id=records.safe_public_id(image_id),
+                 patient_public_id=records.safe_public_id(patient_id))
+    abort(404)
+
+
+def _load_image(patient_id, image_id, **kwargs):
+    found = access.owned_image(g.user.public_id, patient_id, image_id, **kwargs)
+    if found is None:
+        if access.owned_patient(g.user.public_id, patient_id) is None:
+            _not_found(patient_id)
+        _image_not_found(patient_id, image_id)
+    return found
+
+
+@bp.route('/patients/<patient_id>/images/new', methods=['GET', 'POST'])
+def image_upload(patient_id):
+    patient = access.owned_patient(g.user.public_id, patient_id)
+    if patient is None:
+        _not_found(patient_id)
+    patient = access._patient_copy(patient)
+    form = ImageUploadForm()
+    if form.validate_on_submit():
+        if not limiter().hit('image_upload_user', g.user.public_id):
+            raise RateLimited()
+        upload = form.image.data
+        # The client filename and Content-Type are ignored; only the bytes are inspected.
+        data = upload.stream.read(images.MAX_UPLOAD_BYTES + 1) if upload else b''
+        try:
+            image_id = records.create_image(g.user.public_id, patient_id, data=data, caption=form.caption.data)
+        except images.ImageRejected as exc:
+            form.image.errors = [str(exc)]
+        except ValueError as exc:
+            form.caption.errors = [str(exc)]
+        except records.RecordIntegrityError:
+            report_integrity_failure('patient', records.safe_public_id(patient_id) or 'invalid',
+                                     'verification_failed', g.user.public_id)
+            abort(404)
+        else:
+            if image_id is None:
+                abort(404)
+            return redirect(url_for('clinical.image_detail', patient_id=patient_id, image_id=image_id))
+    return render_template('clinical/image_upload.html', form=form, patient=patient,
+                           max_caption=images.MAX_CAPTION), (400 if request.method == 'POST' else 200)
+
+
+@bp.get('/patients/<patient_id>/images/<image_id>')
+def image_detail(patient_id, image_id):
+    patient, image, _ = _load_image(patient_id, image_id)
+    return render_template('clinical/image_detail.html', patient=patient, image=image)
+
+
+@bp.get('/patients/<patient_id>/images/<image_id>/file')
+def image_file(patient_id, image_id):
+    patient, image, data = _load_image(patient_id, image_id, content=True)
+    # ``data`` is exactly the byte string whose length and SHA-256 were just verified.
+    response = Response(data, mimetype=image.mime_type)
+    response.headers['Cache-Control'] = 'no-store, private'
+    response.headers['Content-Disposition'] = 'inline; filename="image' + images.MIME_EXT[image.mime_type] + '"'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+def _image_change(patient_id, image_id, call):
+    try:
+        changed = call()
+    except records.StaleRecord:
+        abort(409)
+    except records.RecordIntegrityError:
+        report_integrity_failure('patient_image', records.safe_public_id(image_id) or 'invalid',
+                                 'verification_failed', g.user.public_id)
+        abort(404)
+    if not changed:
+        abort(404)
+
+
+@bp.route('/patients/<patient_id>/images/<image_id>/edit', methods=['GET', 'POST'])
+def image_edit(patient_id, image_id):
+    patient, image, _ = _load_image(patient_id, image_id)
+    form = ImageCaptionForm()
+    if request.method == 'GET':
+        form.caption.data = image.caption
+        form.expected_version_no.data = str(image.current_version_no)
+    if form.validate_on_submit():
+        try:
+            expected = int(form.expected_version_no.data)
+        except (TypeError, ValueError):
+            abort(400)
+        try:
+            _image_change(patient_id, image_id, lambda: records.change_image(
+                g.user.public_id, patient_id, image_id, expected, caption=form.caption.data))
+        except ValueError as exc:
+            form.caption.errors = [str(exc)]
+        else:
+            return redirect(url_for('clinical.image_detail', patient_id=patient_id, image_id=image_id))
+    return render_template('clinical/image_edit.html', form=form, patient=patient, image=image,
+                           max_caption=images.MAX_CAPTION), (400 if request.method == 'POST' else 200)
+
+
+@bp.get('/patients/<patient_id>/images/<image_id>/delete')
+def image_delete_confirmation(patient_id, image_id):
+    patient, image, _ = _load_image(patient_id, image_id)
+    return render_template('clinical/image_delete.html', patient=patient, image=image)
+
+
+@bp.post('/patients/<patient_id>/images/<image_id>/delete')
+def image_delete(patient_id, image_id):
+    try:
+        expected = int(request.form.get('expected_version_no', ''))
+    except ValueError:
+        abort(400)
+    _image_change(patient_id, image_id, lambda: records.change_image(
+        g.user.public_id, patient_id, image_id, expected, delete=True))
+    return redirect(url_for('clinical.patient_detail', patient_id=patient_id))
+
+
+@bp.get('/patients/<patient_id>/images/<image_id>/history')
+def image_history(patient_id, image_id):
+    patient, image, history = _load_image(patient_id, image_id, history=True)
+    return render_template('clinical/image_history.html', patient=patient, image=image, history=history)
 
 
 @bp.get("/dashboard")

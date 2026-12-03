@@ -18,7 +18,7 @@ from flask import current_app
 from ..models import db
 from . import audit
 from .integrity import sha256_hex
-from .verification import IntegrityRuntime, get_runtime, verify_installation
+from .verification import CLINICAL_TYPES, IntegrityRuntime, get_runtime, verify_installation
 
 
 class IntegrityLockdown(RuntimeError):
@@ -34,7 +34,7 @@ class Tx:
         self.rt = rt
         self.events: list[tuple[int, str]] = []
         self.state_updates: dict = {}
-        self.entry_parents: dict = {}
+        self.record_links: dict = {}
 
     def audit(self, **kwargs):
         event = audit.append(self.rt.keys, **kwargs)
@@ -44,8 +44,11 @@ class Tx:
                 event.version_no,
                 event.version_mac_digest,
             )
-            if event.target_type == "clinical_entry":
-                self.entry_parents[event.target_public_id] = event.patient_public_id
+            if event.target_type in CLINICAL_TYPES:
+                self.record_links[(event.target_type, event.target_public_id)] = (
+                    event.patient_public_id,
+                    event.owner_public_id,
+                )
         return event
 
     def state_event(self, action: str, target_type: str, row, *, actor: str | None, outcome="success", details=None):
@@ -111,7 +114,7 @@ def audited_write():
         rt.head = tx.events[-1]
         rt.ckp_sig = signature
         rt.expected.update(tx.state_updates)
-        rt.entry_parents.update(tx.entry_parents)
+        rt.record_links.update(tx.record_links)
 
 
 @contextmanager

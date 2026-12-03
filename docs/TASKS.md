@@ -8,11 +8,36 @@ Presentation **7 Dec 2026**. Final submission **18 Dec 2026**. Update this file 
 |---|---|---|
 | M1 | Docs, Flask foundation, secure baseline, Tabler + AURA design system, public pages, auth interfaces, dev preview, CSP spike, smoke tests | ✅ Approved, committed `083581b` (3 Dec) |
 | M2 | Database foundation, registration, email confirmation (outbox/SMTP), login/logout, server-side sessions, password reset/change, profile, atomic tokens, auth-state integrity, shared audit chain + checkpoints + verification, `init-db`/`verify`/`checkpoint-digest` CLI | ✅ Approved and committed `e27915d` |
-| M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ✅ Implemented 3 Dec (uncommitted); awaiting project-lead acceptance |
-| M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ⏳ |
+| M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ✅ Approved and committed `f3efb74` |
+| M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ✅ Implemented 3 Dec (uncommitted); awaiting project-lead review |
 | M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, timeline, trend charts, completeness checks | ⏳ |
 | P2 | Command palette, version comparison, MFA, refinements | ⏳ |
 | — | SUS evaluation (external, 6 Dec) | ⏳ |
+
+## Milestone 4 — actual results (3 Dec 2026)
+
+Schema version **5** (adds `patient_images`); fresh installation required, no migration. New dependency: **Pillow 13.0.0** (pinned; no transitive dependencies; `pip-audit`: no known vulnerabilities). New setting: `AURA_UPLOAD_DIR`.
+
+### Done
+- [x] Medical images: upload to an owned patient, gallery on the patient page, verified display route, metadata page, caption editing (409 on stale), signed tombstone deletion, authenticated history. Random UUID public IDs and random server storage names; patient and owner come only from the verified URL scope.
+- [x] Sanitization (`services/images.py`): JPEG/PNG by magic bytes, 5 MB, ≤ 8192 px per side and ≤ 16.7 MP checked from the header before decoding, bomb warnings as errors, single frame, verify + full decode, EXIF orientation applied, all metadata dropped by rebuilding the image from pixels, re-encode, ≤ 12 MB output.
+- [x] Private storage under `AURA_UPLOAD_DIR` (refused inside `app/`), staged upload → rename inside the transaction → commit → checkpoint; failure matrix documented in ARCHITECTURE.md; files never deleted by the application; operator `image-orphans [--quarantine]`.
+- [x] Signed image manifests in the shared version chain; verified (including SHA-256 of the bytes) before every disclosure or change and at startup / `verify`; missing-record detection generalized to `rt.record_links` (patients, entries, images, with owner).
+- [x] AURA Sentinel: live doctor-scoped verification (counts by type: verified, deleted, withheld, missing; problem list by ID and reason only), lockdown status and last installation verification time, manual "Verify my records now" (CSRF, rate-limited, audited `RECORDS_VERIFIED`, never repairs), filterable and paginated MAC-verified activity limited to the doctor's own and actor-less events about their account or authenticated records.
+- [x] CLI seeder review: operator context ignored inside any HTTP request (tests cover query, headers, cookies, form fields); every clinical audit event now records `channel` (`web` / `operator-cli`), shown in Sentinel.
+- [x] All-routes authorization sweep (M1-M4): every protected endpoint classified; anonymous denial on all 38 route×method pairs; cross-doctor 404 with no data change on all 24 owner-scoped pairs; self-scoped pages leak no other doctor's identifiers.
+- [x] Tests: **516 passed** (438 pre-existing + 78 new: `test_m4_images.py` 48, `test_m4_sentinel.py` 15, `test_m4_route_sweep.py` 4, plus parametrized cases), application coverage **93%**. `pip-audit`: no known vulnerabilities. `pip check` OK. `git diff --check` clean.
+- [x] Browser smoke test (headless Chromium, Waitress, development config, throwaway installation): register → confirm → seed → login → patient → upload JPEG with EXIF → image renders (480×360) → served with `image/jpeg`, `nosniff`, `no-store, private`, inline generic filename, EXIF maker string absent → gallery → caption edit → 2-version history → Sentinel all verified (5/27+1/1) → manual verification recorded → stored file modified on disk → file route 404, patient page integrity alert with empty gallery, Sentinel "failed" with the image ID → second image deleted (file 404, tombstone in history, both files retained). No console errors apart from the intentional 404.
+
+### Deviations / decisions for review
+- **No separate `integrity_incidents` table:** incidents are authenticated `INTEGRITY_FAILURE` audit events, which Sentinel reads. This avoids an unauthenticated side table.
+- **"Staged upload" design** was not specified in the docs; the implemented design and its failure matrix are in ARCHITECTURE.md.
+- **Image metadata lives only in the signed manifest** (as planned in DATABASE.md); the row holds identity, binding, storage name and tombstone.
+- **Full-file hashing on every view** (gallery, detail, file, Sentinel, startup) is simple and safe but adds I/O; acceptable at prototype scale.
+- **Images are not re-verified between the gallery check and the browser's later `<img>` request;** the file route re-verifies independently, so a tampered file is never served.
+- **Clinical audit events now include `details.channel`** (`web` / `operator-cli`); patient events previously had empty details.
+- **Unrestricted host access** (reading `AURA_KEY_DIR`) and simultaneous rollback of database, checkpoints and upload store remain outside the protection boundary.
+- Not done: dark-mode, mobile and keyboard checks of the new pages; the sidebar "Clinical records — M3" placeholder is left for the frontend team.
 
 ## Milestone 3 — actual results (3 Dec 2026)
 

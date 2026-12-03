@@ -1,5 +1,5 @@
 # AURA runtime dependencies — fully pinned (direct + transitive). Milestone 2.
-# Later milestones add (with approval): Pillow (M4), openai (M5).
+# Pillow added in M4 (approved; no transitive dependencies on Windows). openai is planned for M5.
 Flask==3.1.3
 Flask-WTF==1.3.0
 WTForms==3.3.2
@@ -9,6 +9,7 @@ Flask-SQLAlchemy==3.1.1
 SQLAlchemy==2.1.9
 argon2-cffi==25.1.0
 email-validator==2.4.0
+Pillow==13.0.0
 # transitive
 blinker==1.9.0
 click==8.5.1

@@ -5,6 +5,7 @@
     python -m app.cli verify [--expect D]  read-only integrity verification; exit 1 on fatal findings
     python -m app.cli checkpoint-digest    print the latest checkpoint digest to retain OUTSIDE this machine
     python -m app.cli seed-demo --username U   add the fictional demo patients to a confirmed doctor's account
+    python -m app.cli image-orphans [--quarantine]   list (or move aside) unreferenced image files
 """
 
 from __future__ import annotations
@@ -142,6 +143,31 @@ def cmd_seed_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_image_orphans(args: argparse.Namespace) -> int:
+    try:
+        app = _app("verify", args.env, args.overrides)
+    except (ConfigurationError, KeyConfigurationError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    from .services import images
+
+    rt = app.extensions["aura_integrity"]
+    with app.app_context(), rt.writer.hold():
+        orphans = images.find_orphans()
+        if not orphans:
+            print("No orphaned image files.")
+            return 0
+        print(f"{len(orphans)} unreferenced file(s) (not served by any route):")
+        for path in orphans:
+            print(f"  {path.parent.name}/{path.name}  {path.stat().st_size} bytes")
+        if args.quarantine:
+            moved = images.quarantine(orphans)
+            print(f"Moved {len(moved)} file(s) to {images.upload_root() / 'orphaned'} (nothing was deleted).")
+        else:
+            print("Re-run with --quarantine to move them aside. Files are never deleted by AURA.")
+    return 0
+
+
 def main(argv: list[str] | None = None, *, env: str | None = None, overrides: dict | None = None) -> int:
     _load_dotenv()
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="AURA operator CLI")
@@ -153,6 +179,8 @@ def main(argv: list[str] | None = None, *, env: str | None = None, overrides: di
     sub.add_parser("checkpoint-digest", help="Print the latest checkpoint digest")
     seed = sub.add_parser("seed-demo", help="Add fictional demonstration patients to a confirmed doctor's account")
     seed.add_argument("--username", required=True, help="username of an existing, confirmed doctor")
+    orphans = sub.add_parser("image-orphans", help="List unreferenced image files (operator review)")
+    orphans.add_argument("--quarantine", action="store_true", help="move them to <AURA_UPLOAD_DIR>/orphaned")
     args = parser.parse_args(argv)
     args.env, args.overrides = env, overrides
     handlers = {
@@ -161,6 +189,7 @@ def main(argv: list[str] | None = None, *, env: str | None = None, overrides: di
         "verify": cmd_verify,
         "checkpoint-digest": cmd_checkpoint_digest,
         "seed-demo": cmd_seed_demo,
+        "image-orphans": cmd_image_orphans,
     }
     return handlers[args.command](args)
 

@@ -6,14 +6,15 @@
 Browser ──HTTP (127.0.0.1)──► Waitress (1 process, 8 threads) ──► Flask app (create_app)
   before_request: CSRF (Flask-WTF, global) · integrity freshness check · server-side session load
                   · deny-by-default guard
-  blueprints: public · auth · account · clinical (dashboard, patients, clinical entries) · dev_preview (development only)
-              · intelligence / sentinel (later)
+  blueprints: public · auth · account · clinical (dashboard, patients, clinical entries, images) · sentinel
+              · dev_preview (development only) · intelligence (M5)
   services:   transactions (single audited write path) · audit · checkpoints · verification
               · auth_state · accounts · mail · integrity (canonical + HMAC) · access (owner-scoped reads)
               · records (signed clinical writes + verification) · entry_types (typed registry) · demo_seed
+              · images (sanitize + private storage) · sentinel (doctor-scoped activity)
   after_request: session cookie · security headers + CSP
 Storage: SQLite (AURA_DB_PATH) · AURA_KEY_DIR (4 keys) · AURA_CHECKPOINT_DIR (checkpoints, locks,
-         recovery/) · instance/mail_outbox (private) · (M4) instance/uploads
+         recovery/) · instance/mail_outbox (private) · AURA_UPLOAD_DIR (staging/, images/, orphaned/; private)
 ```
 
 ## Folder structure
@@ -96,6 +97,33 @@ route (clinical/__init__.py)        form class generated per type from the regis
 ```
 
 Reads hold the writer lock while verifying so the in-memory expected state and the SQLite snapshot agree. Values passed to templates are copies because reporting an integrity failure rolls back the session. `IntegrityRuntime.entry_parents` (entry → patient, from authenticated audit events) supports detection of entries deleted wholesale.
+
+## Medical images (M4)
+
+```
+POST /patients/<id>/images/new
+  route: CSRF → owned patient (404) → per-doctor upload rate limit → read ≤ 5 MB + 1 byte
+  records.create_image:
+    1. validate caption; images.sanitize(bytes)                    (outside the writer lock)
+    2. images.stage(): staging/<random>.part, exclusive create, fsync
+    3. audited_write(): session + owner check → owned_patient → patient_images row
+       → signed manifest version → IMAGE_CREATED audit event → os.replace(staging → images/<random>.<ext>)
+    4. commit → checkpoint (fsync) → in-memory expected state
+```
+
+| Failure point | Database | File | Result |
+|---|---|---|---|
+| Sanitization, staging write | nothing | nothing (staged file removed) | 400 / 500 |
+| Inside the transaction before the rename (patient, audit, flush) | rolled back | staged file removed | 404 / 500 |
+| Rename into `images/` | rolled back | staged file removed | 500 |
+| Commit after the rename | rolled back | **orphan** in `images/`: unreferenced, never served, logged, never deleted automatically | 500; operator runs `image-orphans` |
+| Checkpoint after commit | committed | referenced, kept | 503 "do not retry" + lockdown; restart recovery appends the checkpoint |
+
+SQLite and the filesystem are **not** committed atomically together; the ordering only guarantees that a committed record never points at a file that was not fully written, and that no file referenced by a committed record or any retained version is removed. Reads: `images.read_verified()` opens `images/<stored_name>` (name checked against `^[0-9a-f]{32}\.(jpg|png)$`), reads at most `byte_length + 1` bytes once, compares length and SHA-256 with the verified manifest and returns those bytes, which are what the route sends. The file route sets the manifest MIME type, `nosniff`, `Cache-Control: no-store, private` and `Content-Disposition: inline; filename="image.<ext>"` (never the client filename).
+
+## AURA Sentinel (M4)
+
+`/sentinel/` runs `access.verify_doctor_records()` live: the doctor's patients (owner-scoped SQL, including tombstoned), their entries and images (including file bytes), plus records that the authenticated audit state (`rt.record_links`) assigns to this doctor but that no longer exist. Results are counts and (type, public ID, reason) problem rows, never clinical content. `POST /sentinel/verify` (CSRF, 5 per 5 minutes per doctor) runs the same check and appends a `RECORDS_VERIFIED` audit event. Activity (`/sentinel/activity`) is filtered by `services/sentinel.py` (own actions plus actor-less system events about the doctor's account or authenticated records), MAC-verified per row, paginated (25) and filterable by category and outcome. Installation-level information is limited to the lockdown flag and the last verification timestamp; checkpoint and global audit inspection stay CLI-only.
 
 ## Deployment
 

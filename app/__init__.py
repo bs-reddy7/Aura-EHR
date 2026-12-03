@@ -113,11 +113,13 @@ def create_app(env: str | None = None, overrides: dict[str, Any] | None = None, 
     from .auth import bp as auth_bp
     from .clinical import bp as clinical_bp
     from .public import bp as public_bp
+    from .sentinel import bp as sentinel_bp
 
     app.register_blueprint(public_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(account_bp)
     app.register_blueprint(clinical_bp)
+    app.register_blueprint(sentinel_bp)
 
     if app.config["DEV_PREVIEW_ENABLED"]:
         from .dev_preview import bp as dev_preview_bp

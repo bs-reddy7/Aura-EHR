@@ -22,6 +22,8 @@ LIMITS: dict[str, tuple[int, int]] = {
     "resend_ip": (3, 60),
     "token_submit_ip": (10, 60),
     "password_change_user": (5, 900),
+    "sentinel_verify_user": (5, 300),
+    "image_upload_user": (20, 600),
 }
 
 

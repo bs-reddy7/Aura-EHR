@@ -27,7 +27,7 @@ Status legend: **[M1]/[M2]** implemented and tested in that milestone · **[Mn]*
 | Email link poisoning | Links built from the fixed `AURA_BASE_URL`, never the Host header | [M2] |
 | Open redirect | `next` must be a local path matching a GET route, not an auth endpoint, with no scheme, host, `//`, `\` or control characters | [M2] |
 | Mass assignment | Explicit WTForms field allowlists; services take individual typed values; identity, verification and version fields are server-set. Clinical entries: the route reads only the registry fields of the entry type; `validate_entry` rejects any other key; `patient_id`, `entry_type`, `provenance`, `is_deleted`, `current_version_no` are server-set | [M2]/[M3] |
-| Malicious uploads | JPEG/PNG allowlist, 5 MB and pixel limits, Pillow verify + re-encode, random names, private store, nosniff | [M4] |
+| Malicious uploads | Magic-byte sniffing (JPEG/PNG only; filename and client MIME ignored), 5 MB upload limit (6 MB request limit → 413), header-checked ≤ 8192 px per side and ≤ 16.7 MP before decoding, Pillow decompression-bomb guard as error, single frame only, Pillow `verify` + full decode, EXIF orientation applied, pixels copied into a fresh image (all metadata dropped), re-encoded, ≤ 12 MB stored, random server names, private store outside `app/`, served only via owner-scoped route with SHA-256 check, `nosniff`, `no-store`; per-doctor upload rate limit (20 / 10 min) | [M4] |
 | Information disclosure | Generic error pages; `no-store` caching; Server header `AURA`; tokens, passwords and raw usernames of failed logins never logged or audited (keyed pseudonyms instead) | [M1]/[M2] |
 | Supply chain | Pinned Python deps (`pip-audit`: no known vulnerabilities); vendored front-end assets with SHA-256 manifest (test-verified, byte-exact via `.gitattributes`) | [M1]/[M2] |
 | Prompt injection / data leakage via AI | See `docs/AI.md` | [M5] |
@@ -124,16 +124,17 @@ HMAC proves origin, not freshness. Freshness comes from reconciliation against t
 
 **Simultaneous rollback of the database and the checkpoint file is undetectable without keys.** An attacker who restores an older copy of *both* files (copied from the machine earlier) presents a fully consistent, validly signed older state. Mitigation: the operator runs `python -m app.cli checkpoint-digest` and keeps the printed digest **outside the machine** (paper, another device, a submitted report). `python -m app.cli verify --expect <digest>` then fails if that checkpoint is no longer in the chain. This limit is demonstrated by `tests/test_m2_integrity.py::test_whole_set_rollback_needs_external_digest`.
 
-### 3.7 Clinical records [M3; images M4]
+### 3.7 Clinical records and image manifests [M3/M4]
 
-**Implemented for patients and the six clinical entry types.** One shared verifier (`records._verify_chain`) is used for both record types:
+**Implemented for patients, the six clinical entry types and medical images.** One shared verifier (`records._verify_chain`) is used for all record types:
 
 1. **SQL scope first:** the patient is selected joined to the current doctor; an entry is selected by `(patient_id, public_id)` of that verified patient.
 2. **Chain:** every version must exist (count = `current_version_no`), be contiguous from 1, link `prev_mac` from the genesis value, carry the record key fingerprint and verify under `AURA-CLINICAL-VERSION-v1`.
 3. **Bindings in every version:** record type and ID, patient public ID, owner public ID, author (= owner) and, for entries, `entry_type`.
 4. **Current row = latest signed snapshot** (all typed fields, effective date, provenance, deletion state, patient and owner). Columns of other entry types must be NULL.
 5. **Freshness:** `(current_version_no, sha256(latest MAC))` must equal the latest authenticated audit state (in-memory, rebuilt from the verified chain and checkpoints).
-6. **Completeness:** each entry's patient association is also taken from authenticated audit events (`rt.entry_parents`). When a patient page is assembled, entries that the audit state assigns to this patient but that are absent are counted as missing.
+6. **Completeness:** each record's patient and owner association is also taken from authenticated audit events (`rt.record_links`). Patient pages and Sentinel count records that the audit state assigns to this patient or doctor but that are absent as missing.
+7. **Images:** the manifest binds identity, patient, owner, stored name, MIME type, byte length, dimensions, SHA-256 of the stored bytes, caption, provenance, author, timestamp, version, previous MAC, action and deletion state. Content fields must not change between versions. Every disclosure (gallery, detail, file route, edit, delete, Sentinel, startup/`verify`) re-reads the file and checks length and SHA-256; the served bytes are the verified bytes.
 
 What this detects (all test-covered): field tampering, foreign-column injection, entry-type changes, movement to another patient (same or another doctor), forged inserts (copied versions), missing versions, complete row+version deletion, replay of an older validly signed state, and tombstone resurrection (flag flip, or flag flip plus removal of the tombstone version).
 
@@ -141,7 +142,11 @@ Failure handling: the affected record is **withheld** (404 for direct access; on
 
 Writes: patient check → entry verification → expected-version check → validation → current row + signed version + audit event in one transaction → checkpoint. A failure before commit rolls everything back; a checkpoint failure after commit returns the uncertain-outcome 503 and enters lockdown.
 
-Limits: the threat boundary of §1 and §3.6 applies (key holders and simultaneous rollback of database and checkpoints). A withheld entry's section cannot be determined reliably once its type column may be forged, so the alert is shown at patient level. The demo seeder (`seed-demo`) writes without an HTTP session through an explicit operator context; the audit actor is the doctor and the provenance (`curated-demo-v1`) is in the signed payload. Medical image manifests remain M4.
+Image detection (all test-covered): modified bytes, a different valid image swapped in, missing files, modified manifest or row fields, missing versions, missing records, movement to another patient or doctor, replay of an older manifest and deleted-image resurrection.
+
+Limits: the threat boundary of §1 and §3.6 applies (key holders and simultaneous rollback of database, checkpoints **and the upload store**). A withheld entry's section cannot be determined reliably once its type column may be forged, so the alert is shown at patient level. Image verification hashes whole files on every view, which is fine at prototype scale but costs I/O. Orphan files from a failed commit stay on disk until the operator reviews them; they are never reachable over HTTP (files are only served by looking up a verified record).
+
+**CLI seeder boundary (reviewed in M4).** `records.operator_seed_context()` is honoured only when there is **no** Flask request context; inside any HTTP request the session check always applies, whatever the query string, headers, cookies or form fields say (tested). It still requires a verified (MAC + audited state) and confirmed doctor, and uses the normal validation, signing, audit and checkpoint path. Every clinical audit event carries `details.channel` = `web` or `operator-cli`; Sentinel shows CLI events with an "Operator CLI" tag. The audit actor is the doctor whose records were seeded.
 
 ## 4. Other residual risks
 
@@ -154,6 +159,6 @@ Limits: the threat boundary of §1 and §3.6 applies (key holders and simultaneo
 
 ## 5. Reporting
 
-- **Doctors:** see their own security events on *Sessions & activity*. Events are MAC-verified before display.
+- **Doctors:** see their own security events on *Sessions & activity* and in **AURA Sentinel** (record verification status, withheld/missing records by ID and reason, filterable activity). Events are MAC-verified before display; unverifiable events are shown without details. Other users' events and global audit contents are never shown.
 - **Operators:** run `python -m app.cli verify` (exit 1 on findings).
 - **Lockdown:** shown as a banner on every page.

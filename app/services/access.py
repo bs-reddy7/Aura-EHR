@@ -12,10 +12,12 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from ..models import ClinicalEntry, Patient, RecordVersion, User, db
+from ..models import ClinicalEntry, Patient, PatientImage, RecordVersion, User, db
+from . import clock
 from .auth_state import check_user
 from .entry_types import TYPES, display_rows, display_value, entry_title
-from .records import ENTRY, RecordIntegrityError, safe_public_id, verify_entry, verify_patient, version_history
+from .records import (ENTRY, IMAGE, RecordIntegrityError, safe_public_id, verify_entry, verify_image,
+                      verify_patient, version_history)
 from .transactions import refresh_if_changed, report_integrity_failure
 from .verification import get_runtime
 
@@ -147,12 +149,23 @@ def patient_record(owner_public_id: str, patient_public_id: str):
                 continue
             if not entry.is_deleted:
                 sections[entry.entry_type].append(_entry_copy(entry))
-        missing = sorted(eid for eid, parent in rt.entry_parents.items()
-                         if parent == patient.public_id and eid not in present)
-        failures.extend((ENTRY, eid, 'missing_row') for eid in missing)
+        gallery = []
+        for image in db.session.execute(select(PatientImage).where(PatientImage.patient_id == patient.id)
+                                        .order_by(PatientImage.id.desc())).scalars().all():
+            present.add(image.public_id)
+            try:
+                manifest, _ = verify_image(image, patient, owner, rt.expected, rt.keys, content=True)
+            except RecordIntegrityError:
+                failures.append((IMAGE, image.public_id, 'verification_failed'))
+                continue
+            if not image.is_deleted:
+                gallery.append(_image_copy(image, manifest))
+        failures.extend((kind, rid, 'missing_row') for kind, rid in sorted(
+            key for key, (parent, _owner) in rt.record_links.items()
+            if key[0] in (ENTRY, IMAGE) and parent == patient.public_id and key[1] not in present))
         result = SimpleNamespace(patient=_patient_copy(patient),
                                  sections=[(TYPES[k], sections[k]) for k in TYPES],
-                                 withheld=len(failures))
+                                 images=gallery, withheld=len(failures))
         db.session.rollback()
         _report_all(failures, owner_public_id)
         return result
@@ -201,3 +214,139 @@ def _history_copies(entry_type: str, public_id: str) -> list:
                                      action=payload['action'], is_deleted=snap['is_deleted'],
                                      title=entry_title(entry_type, data), rows=display_rows(entry_type, data)))
     return items
+
+
+# --------------------------------------------------------------------------- medical images
+
+def _image_copy(image, manifest: dict) -> SimpleNamespace:
+    return SimpleNamespace(public_id=image.public_id, is_deleted=image.is_deleted,
+                           current_version_no=image.current_version_no, caption=manifest['caption'],
+                           mime_type=manifest['mime_type'], byte_length=manifest['byte_length'],
+                           width=manifest['width'], height=manifest['height'], sha256=manifest['sha256'],
+                           provenance=manifest['provenance'])
+
+
+def owned_image(owner_public_id: str, patient_public_id: str, image_public_id: str, *,
+                history=False, content=False):
+    """Verified image access through its owned, non-deleted patient.
+
+    Returns ``(patient, image, extra)`` or None. ``extra`` is the verified history list when
+    ``history`` is set, the verified file bytes when ``content`` is set, otherwise None.
+    Manifest *and* stored bytes are verified on every call; deleted images are reachable
+    only for history, and their bytes are never served.
+    """
+    rt = get_runtime()
+    failures: list = []
+    result = None
+    with rt.writer.hold():
+        db.session.rollback()
+        refresh_if_changed(rt)
+        try:
+            owner, patient, rt = _load_owned(owner_public_id, patient_public_id)
+            if patient is not None:
+                image = db.session.execute(select(PatientImage).where(
+                    PatientImage.patient_id == patient.id,
+                    PatientImage.public_id == image_public_id)).scalar_one_or_none()
+                if image is not None:
+                    try:
+                        manifest, data = verify_image(image, patient, owner, rt.expected, rt.keys, content=True)
+                    except RecordIntegrityError:
+                        failures.append((IMAGE, image.public_id, 'verification_failed'))
+                    else:
+                        if history or not image.is_deleted:
+                            extra = None
+                            if history:
+                                extra = [SimpleNamespace(version_no=p['version_no'], created_at=p['created_at'],
+                                                         action=p['action'], caption=p['data']['caption'],
+                                                         is_deleted=p['data']['is_deleted'])
+                                         for p in version_history(IMAGE, image.public_id)]
+                            elif content:
+                                extra = data
+                            result = (_patient_copy(patient), _image_copy(image, manifest), extra)
+        except RecordIntegrityError:
+            failures.append(('patient', safe_public_id(patient_public_id) or 'invalid', 'verification_failed'))
+        db.session.rollback()
+        _report_all(failures, owner_public_id)
+        return result
+
+
+# --------------------------------------------------------------------------- Sentinel
+
+def _counter() -> dict:
+    return {'verified': 0, 'deleted': 0, 'withheld': 0, 'missing': 0}
+
+
+def verify_doctor_records(owner_public_id: str):
+    """Verify every clinical record of one doctor (patients, entries, images incl. bytes).
+
+    Only this doctor's records are touched: patients selected by owner in SQL, children by
+    those patients' IDs, and "missing" records from the authenticated audit state filtered
+    to this owner / these patients. Nothing is repaired or re-signed. Failures are reported
+    as INTEGRITY_FAILURE audit events (once per object per process).
+
+    ``problems`` contains only record type, public ID, reason code and the patient ID; never
+    clinical content. ``ok`` is True only if every record verified and nothing is missing.
+    """
+    rt = get_runtime()
+    failures: list = []
+    with rt.writer.hold():
+        db.session.rollback()
+        refresh_if_changed(rt)
+        owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
+        check_user(rt.keys, rt.expected, owner)
+        counts = {'patient': _counter(), ENTRY: _counter(), IMAGE: _counter()}
+        problems = []
+        seen = set()
+        patients = db.session.execute(select(Patient).where(Patient.owner_id == owner.id)
+                                      .order_by(Patient.id)).scalars().all()
+        my_patient_ids = {p.public_id for p in patients}
+        my_patient_ids |= {key[1] for key, (_parent, own) in rt.record_links.items()
+                           if key[0] == 'patient' and own == owner_public_id}
+
+        def fail(kind, rid, code, patient_public_id):
+            counts[kind]['withheld'] += 1
+            problems.append(SimpleNamespace(record_type=kind, public_id=rid, code=code,
+                                            patient_public_id=patient_public_id))
+            failures.append((kind, rid, code))
+
+        for patient in patients:
+            seen.add(('patient', patient.public_id))
+            try:
+                verify_patient(patient, owner, rt.expected, rt.keys)
+                patient_ok = True
+                counts['patient']['deleted' if patient.is_deleted else 'verified'] += 1
+            except RecordIntegrityError:
+                patient_ok = False
+                fail('patient', patient.public_id, 'verification_failed', patient.public_id)
+            children = [(ENTRY, e) for e in db.session.execute(
+                select(ClinicalEntry).where(ClinicalEntry.patient_id == patient.id)).scalars()]
+            children += [(IMAGE, i) for i in db.session.execute(
+                select(PatientImage).where(PatientImage.patient_id == patient.id)).scalars()]
+            for kind, row in children:
+                seen.add((kind, row.public_id))
+                if not patient_ok:
+                    fail(kind, row.public_id, 'parent_unverified', patient.public_id)
+                    continue
+                try:
+                    if kind == ENTRY:
+                        verify_entry(row, patient, owner, rt.expected, rt.keys)
+                    else:
+                        verify_image(row, patient, owner, rt.expected, rt.keys, content=True)
+                except RecordIntegrityError:
+                    fail(kind, row.public_id, 'verification_failed', patient.public_id)
+                    continue
+                counts[kind]['deleted' if row.is_deleted or patient.is_deleted else 'verified'] += 1
+        for key, (parent, own) in sorted(rt.record_links.items()):
+            mine = own == owner_public_id if key[0] == 'patient' else parent in my_patient_ids
+            if mine and key not in seen:
+                counts[key[0]]['missing'] += 1
+                problems.append(SimpleNamespace(record_type=key[0], public_id=key[1], code='missing_row',
+                                                patient_public_id=parent))
+                failures.append((key[0], key[1], 'missing_row'))
+        verified_at = clock.now_iso()
+        record_ids = {k[1] for k in seen} | {p.public_id for p in problems}
+        db.session.rollback()
+    _report_all(failures, owner_public_id)
+    return SimpleNamespace(ok=not problems, verified_at=verified_at, counts=counts, problems=problems,
+                           record_ids=record_ids, install_lockdown=bool(rt.lockdown_reason),
+                           install_verified_at=rt.verified_at)

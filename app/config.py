@@ -88,6 +88,8 @@ class BaseConfig:
             "AURA_MAIL_BACKEND": os.environ.get("AURA_MAIL_BACKEND", "outbox"),
             "AURA_MAIL_OUTBOX_DIR": os.environ.get("AURA_MAIL_OUTBOX_DIR")
             or str(PROJECT_ROOT / "instance" / "mail_outbox"),
+            # Private medical image store (never under app/; served only by authorized routes).
+            "AURA_UPLOAD_DIR": os.environ.get("AURA_UPLOAD_DIR") or str(PROJECT_ROOT / "instance" / "uploads"),
             "AURA_MAIL_FROM": os.environ.get("AURA_MAIL_FROM", "AURA EHR <no-reply@aura.local>"),
             "AURA_SMTP_HOST": os.environ.get("AURA_SMTP_HOST", ""),
             "AURA_SMTP_PORT": os.environ.get("AURA_SMTP_PORT", "587"),
@@ -124,6 +126,7 @@ class TestingConfig(BaseConfig):
             "AURA_BASE_URL": "http://127.0.0.1:5000",
             "AURA_MAIL_BACKEND": "outbox",
             "AURA_MAIL_OUTBOX_DIR": None,
+            "AURA_UPLOAD_DIR": None,
             "AURA_MAIL_FROM": "AURA EHR <no-reply@aura.local>",
             "AURA_SMTP_HOST": "",
             "AURA_SMTP_PORT": "587",
@@ -171,9 +174,13 @@ def validate_config(config: dict) -> None:
             raise ConfigurationError("DEBUG cannot be enabled in assessment.")
         if config.get("AI_EXTERNAL_ENABLED"):
             raise ConfigurationError("External AI inference cannot be enabled in assessment.")
-    for name in ("AURA_KEY_DIR", "AURA_CHECKPOINT_DIR", "AURA_DB_PATH"):
+    for name in ("AURA_KEY_DIR", "AURA_CHECKPOINT_DIR", "AURA_DB_PATH", "AURA_UPLOAD_DIR"):
         if not config.get(name):
             raise ConfigurationError(f"{name} is not configured.")
+    package = (PROJECT_ROOT / "app").resolve()
+    upload = Path(config["AURA_UPLOAD_DIR"]).resolve()
+    if upload == package or package in upload.parents:
+        raise ConfigurationError("AURA_UPLOAD_DIR must not be inside the application package (static files are public).")
     if config.get("AURA_MAIL_BACKEND") not in ("outbox", "smtp"):
         raise ConfigurationError("AURA_MAIL_BACKEND must be 'outbox' or 'smtp'.")
     if config.get("AURA_MAIL_BACKEND") == "outbox" and not config.get("AURA_MAIL_OUTBOX_DIR"):

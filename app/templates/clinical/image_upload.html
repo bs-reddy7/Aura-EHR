@@ -1,0 +1,22 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, field %}
+{% block title %}Upload image{% endblock %}{% block page_title %}Upload image{% endblock %}
+{% block content %}
+{{ page_header("Upload image", patient.full_name ~ " · born " ~ patient.date_of_birth, eyebrow="Medical images") }}
+<section class="card"><div class="card-body">
+  <form method="post" enctype="multipart/form-data" novalidate data-aura-image-upload>
+    {{ form.hidden_tag() }}
+    <div class="aura-field">
+      {{ form.image.label(class_="form-label") }}
+      {{ form.image(class_="form-control" ~ (" is-invalid" if form.image.errors else ""), accept="image/jpeg,image/png", **({"aria-describedby": "image-error"} if form.image.errors else {"aria-describedby": "image-help"})) }}
+      <div class="form-hint" id="image-help">JPEG or PNG only. The image is checked, re-encoded and stripped of metadata (including EXIF location data) before it is stored.</div>
+      {% if form.image.errors %}<div class="invalid-feedback d-block" id="image-error">{{ form.image.errors | join(" ") }}</div>{% endif %}
+    </div>
+    {{ field(form.caption, help="Optional, up to " ~ max_caption ~ " characters.", extra={"maxlength": max_caption}) }}
+    <div class="d-flex gap-2 mt-3">
+      <button type="submit" class="btn btn-primary">Upload image</button>
+      <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Cancel</a>
+    </div>
+  </form>
+</div></section>
+{% endblock %}

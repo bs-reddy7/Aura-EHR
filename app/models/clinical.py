@@ -67,6 +67,21 @@ class ClinicalEntry(db.Model):
     )
 
 
+class PatientImage(db.Model):
+    """A medical image. Image metadata (MIME type, size, dimensions, SHA-256, caption,
+    provenance) lives only in the signed manifest versions in ``record_versions``; this row
+    holds the identity, patient binding, storage name and tombstone state, all of which must
+    equal the latest signed manifest."""
+    __tablename__ = 'patient_images'
+    id = db.Column(db.Integer, primary_key=True)
+    public_id = db.Column(db.String(36), nullable=False, unique=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patients.id', ondelete='RESTRICT'), nullable=False, index=True)
+    stored_name = db.Column(db.String(40), nullable=False, unique=True)
+    is_deleted = db.Column(db.Boolean, nullable=False, default=False)
+    current_version_no = db.Column(db.Integer, nullable=False)
+    __table_args__ = (CheckConstraint('current_version_no >= 1', name='ck_patient_image_version'),)
+
+
 class RecordVersion(db.Model):
     __tablename__ = 'record_versions'
     id = db.Column(db.Integer, primary_key=True)

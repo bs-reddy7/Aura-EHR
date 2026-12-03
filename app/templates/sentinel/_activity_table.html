@@ -1,0 +1,27 @@
+{#- Doctor-scoped security events (already filtered and MAC-verified by services/sentinel.py). -#}
+{% from "components/ui.html" import pill %}
+{% macro activity_table(rows) -%}
+<div class="table-responsive"><table class="aura-table" data-aura-activity>
+  <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">By</th><th scope="col">Record</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr data-aura-event="{{ row.action }}" data-aura-event-valid="{{ 'true' if row.valid else 'false' }}">
+      <td>{{ row.ts }}</td>
+      <td>{% if row.valid %}{{ row.label }}{% if row.details.code %} <span class="text-muted">({{ row.details.code }})</span>{% endif %}{% if row.details.channel == 'operator-cli' %} {{ pill("Operator CLI", "warning") }}{% endif %}{% else %}{{ pill("Unverifiable event", "warning") }}{% endif %}</td>
+      <td>{{ pill(row.outcome, "accent" if row.outcome == 'success' else ("warning" if row.outcome in ('denied', 'failure') else "neutral")) }}</td>
+      <td>{{ row.actor }}</td>
+      <td>
+        {% set pid = row.patient_public_id %}
+        {% if row.valid and row.target_type == 'patient' and row.target_public_id %}<a href="{{ url_for('clinical.patient_history', patient_id=row.target_public_id) }}">Patient history</a>
+        {% elif row.valid and row.target_type == 'clinical_entry' and pid and row.target_public_id %}<a href="{{ url_for('clinical.entry_history', patient_id=pid, entry_id=row.target_public_id) }}">Entry history</a>
+        {% elif row.valid and row.target_type == 'patient_image' and pid and row.target_public_id %}<a href="{{ url_for('clinical.image_history', patient_id=pid, image_id=row.target_public_id) }}">Image history</a>
+        {% elif row.valid and row.target_type in ('patient', 'clinical_entry', 'patient_image') %}<span class="text-muted">{{ row.target_type }}</span>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">No security events recorded.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}

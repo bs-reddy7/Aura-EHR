@@ -166,7 +166,7 @@ def test_fresh_install_in_separate_paths_preserves_old_install(logged_in, tmp_pa
     before = old_conn.execute('SELECT count(*) FROM users').fetchone()[0]
     root = tmp_path / 'new-install'
     dirs = {'AURA_KEY_DIR': str(root / 'keys'), 'AURA_DB_PATH': str(root / 'aura.db'),
-            'AURA_CHECKPOINT_DIR': str(root / 'checkpoints'), 'AURA_MAIL_OUTBOX_DIR': str(root / 'outbox')}
+            'AURA_CHECKPOINT_DIR': str(root / 'checkpoints'), 'AURA_MAIL_OUTBOX_DIR': str(root / 'outbox'), 'AURA_UPLOAD_DIR': str(root / 'uploads')}
     create_keys(dirs['AURA_KEY_DIR'], db_path=dirs['AURA_DB_PATH'], checkpoint_dir=dirs['AURA_CHECKPOINT_DIR'])
     fresh = create_app('testing', dirs, mode='init').test_client()
     assert register(fresh).status_code == 302

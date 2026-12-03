@@ -17,7 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture(autouse=True)
 def _isolate_environment(monkeypatch):
-    for name in ("AURA_ENV", "AURA_KEY_DIR", "AURA_CHECKPOINT_DIR", "AURA_DB_PATH", "AURA_TLS"):
+    for name in ("AURA_ENV", "AURA_KEY_DIR", "AURA_CHECKPOINT_DIR", "AURA_DB_PATH", "AURA_TLS", "AURA_UPLOAD_DIR"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -33,6 +33,7 @@ def key_only_dirs(tmp_path) -> dict[str, str]:
         "AURA_CHECKPOINT_DIR": str(checkpoint_dir),
         "AURA_DB_PATH": str(db_path),
         "AURA_MAIL_OUTBOX_DIR": str(tmp_path / "outbox"),
+        "AURA_UPLOAD_DIR": str(tmp_path / "uploads"),
     }
 
 
@@ -196,3 +197,52 @@ def audit_actions(app) -> list[str]:
 
     with app.app_context():
         return [e.action for e in db.session.query(AuditEvent).order_by(AuditEvent.seq)]
+
+
+# --------------------------------------------------------------------------- M3/M4 helpers
+import io as _io
+import struct as _struct
+import zlib as _zlib
+
+
+def make_image(fmt="JPEG", size=(64, 48), mode="RGB", color=(200, 30, 30), exif=None, **save):
+    from PIL import Image
+
+    im = Image.new(mode, size, color)
+    out = _io.BytesIO()
+    if exif is not None:
+        save["exif"] = exif
+    im.save(out, format=fmt, **save)
+    return out.getvalue()
+
+
+def png_with_header(width, height, idat=b""):
+    """A PNG whose IHDR claims the given size (decompression-bomb style header)."""
+    def chunk(kind, data):
+        return _struct.pack(">I", len(data)) + kind + data + _struct.pack(">I", _zlib.crc32(kind + data) & 0xFFFFFFFF)
+    ihdr = _struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", _zlib.compress(idat)) + chunk(b"IEND", b"")
+
+
+def new_patient(client, name="Synthetic Patient", dob="1970-05-05"):
+    csrf = extract_csrf(client.get("/patients/new").get_data(as_text=True))
+    resp = client.post("/patients/new", data={"csrf_token": csrf, "full_name": name, "date_of_birth": dob})
+    assert resp.status_code == 302
+    return resp.headers["Location"]
+
+
+def upload_image(client, patient_url, data=None, filename="scan.jpg", caption="Chest X-ray", content_type=None):
+    page = client.get(patient_url + "/images/new")
+    assert page.status_code == 200
+    payload = {"csrf_token": extract_csrf(page.get_data(as_text=True)), "caption": caption}
+    if data is not None:
+        payload["image"] = (_io.BytesIO(data), filename, content_type or "application/octet-stream")
+    return client.post(patient_url + "/images/new", data=payload, content_type="multipart/form-data")
+
+
+def second_doctor(app, dirs, username="drjones", email_addr="jones@example.org"):
+    other = app.test_client()
+    assert register(other, username=username, email_addr=email_addr).status_code == 302
+    assert confirm(other, dirs).status_code == 302
+    assert login(other, username=username).status_code == 302
+    return other

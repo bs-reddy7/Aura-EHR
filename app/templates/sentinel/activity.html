@@ -1,0 +1,29 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, alert %}
+{% from "sentinel/_activity_table.html" import activity_table %}
+{% block title %}Security activity{% endblock %}{% block page_title %}Security activity{% endblock %}
+{% block content %}
+{% call page_header("Security activity", "Your own actions and system events about your account and records. Every event is checked against the authenticated audit chain.", eyebrow="AURA Sentinel") %}
+  <a class="btn btn-outline" href="{{ url_for('sentinel.overview') }}">Back to Sentinel</a>
+{% endcall %}
+<section class="card">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end" data-aura-activity-filter>
+      <div class="col-sm-4"><label class="form-label" for="category">Category</label>
+        <select class="form-select" id="category" name="category"><option value="">All</option>
+        {% for c in categories %}<option value="{{ c }}"{% if c == category %} selected{% endif %}>{{ c | capitalize }}</option>{% endfor %}</select></div>
+      <div class="col-sm-4"><label class="form-label" for="outcome">Outcome</label>
+        <select class="form-select" id="outcome" name="outcome"><option value="">All</option>
+        {% for o in outcomes %}<option value="{{ o }}"{% if o == outcome %} selected{% endif %}>{{ o | capitalize }}</option>{% endfor %}</select></div>
+      <div class="col-sm-4"><button type="submit" class="btn btn-outline">Apply filters</button></div>
+    </form>
+  </div>
+  {% if not all_valid %}<div class="card-body">{{ alert("warning", "Some events could not be verified", "Their details are hidden.") }}</div>{% endif %}
+  {{ activity_table(rows) }}
+  <div class="card-body d-flex gap-2">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline" href="{{ url_for('sentinel.activity', category=category, outcome=outcome, page=page - 1) }}">Previous</a>{% endif %}
+    {% if has_next %}<a class="btn btn-sm btn-outline" href="{{ url_for('sentinel.activity', category=category, outcome=outcome, page=page + 1) }}">Next</a>{% endif %}
+    <span class="small text-muted align-self-center">Page {{ page }}</span>
+  </div>
+</section>
+{% endblock %}

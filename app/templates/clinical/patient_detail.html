@@ -11,7 +11,7 @@
 {% if withheld %}
 <div class="mb-3" data-aura-integrity-withheld="{{ withheld }}">
 {{ alert("danger", "Incomplete record: integrity verification failed",
-   withheld ~ " clinical " ~ ("entry was" if withheld == 1 else "entries were") ~ " withheld because their authenticity or patient association could not be verified, or because authenticated entries are missing. Do not rely on this record as complete. The incident has been recorded for the operator.") }}
+   withheld ~ " clinical " ~ ("record was" if withheld == 1 else "records were") ~ " withheld because their authenticity or patient association could not be verified, or because authenticated entries are missing. Do not rely on this record as complete. The incident has been recorded for the operator.") }}
 </div>
 {% endif %}
 <div class="d-grid gap-3">
@@ -49,5 +49,29 @@
   {% endif %}
 </section>
 {% endfor %}
+<section class="card" id="section-images" data-aura-image-section>
+  <header class="card-header d-flex justify-content-between align-items-center">
+    <h2 class="card-title">Medical images</h2>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('clinical.image_upload', patient_id=patient.public_id) }}">Upload image</a>
+  </header>
+  <div class="card-body">
+  {% if images %}
+    <div class="row g-3">
+    {% for image in images %}
+      <div class="col-sm-6 col-lg-4" data-aura-image-item="{{ image.public_id }}">
+        <a href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">
+          <img class="img-fluid img-thumbnail" loading="lazy" src="{{ url_for('clinical.image_file', patient_id=patient.public_id, image_id=image.public_id) }}" alt="{{ image.caption or 'Medical image' }}" width="{{ image.width }}" height="{{ image.height }}">
+        </a>
+        <p class="small mt-2 mb-0">{{ image.caption or "No caption" }}</p>
+      </div>
+    {% endfor %}
+    </div>
+  {% elif withheld %}
+    {{ empty_state("alert-triangle", "No verified images", "Images withheld by integrity verification may belong to this section. Do not assume there are none.") }}
+  {% else %}
+    {{ empty_state("photo", "No images uploaded", "Upload a JPEG or PNG image for this patient.") }}
+  {% endif %}
+  </div>
+</section>
 </div>
 {% endblock %}

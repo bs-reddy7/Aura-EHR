@@ -1,0 +1,17 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header %}
+{% from "clinical/_image_macros.html" import image_meta %}
+{% block title %}Delete image{% endblock %}{% block page_title %}Delete image{% endblock %}
+{% block content %}
+{{ page_header("Delete image?", patient.full_name) }}
+<section class="card"><div class="card-body">
+  {{ image_meta(image) }}
+  <p class="mt-3">The image will no longer be shown. A signed deletion record is added; the stored file and the authenticated history are retained.</p>
+  <form method="post" action="{{ url_for('clinical.image_delete', patient_id=patient.public_id, image_id=image.public_id) }}" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="expected_version_no" value="{{ image.current_version_no }}">
+    <button type="submit" class="btn btn-danger">Confirm deletion</button>
+    <a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">Cancel</a>
+  </form>
+</div></section>
+{% endblock %}

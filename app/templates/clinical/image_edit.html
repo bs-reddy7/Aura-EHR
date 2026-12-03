@@ -1,0 +1,16 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, field %}
+{% block title %}Edit caption{% endblock %}{% block page_title %}Edit caption{% endblock %}
+{% block content %}
+{{ page_header("Edit image caption", patient.full_name, eyebrow="Medical images") }}
+<section class="card"><div class="card-body">
+  <form method="post" novalidate data-aura-image-edit>
+    {{ form.hidden_tag() }}
+    {{ field(form.caption, help="Only the caption can be changed; the image itself is immutable.", extra={"maxlength": max_caption}) }}
+    <div class="d-flex gap-2 mt-3">
+      <button type="submit" class="btn btn-primary">Save caption</button>
+      <a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">Cancel</a>
+    </div>
+  </form>
+</div></section>
+{% endblock %}

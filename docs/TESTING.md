@@ -41,7 +41,7 @@ Tests never read `.env`, never use real keys and never contact the network. Each
 
 ## Planned security suite (later milestones)
 
-Cross-doctor authorization sweep over `url_map` (all methods) · ownership tampering · clinical mass assignment · record tampering · **complete record deletion** · **replay of old record versions** · **image tampering** and upload failure · **stale and double AI draft approval** · **AI provider failure** (timeout, 5xx, invalid JSON, oversize, bad citations, budget exhausted, concurrent budget reservation) · AI eligibility (spy provider) · output escaping.
+Implemented in M3/M4: authorization sweep, ownership tampering, mass assignment, record tampering, complete deletion, replay, image tampering and upload failure. Remaining for M5: **stale and double AI draft approval** · **AI provider failure** (timeout, 5xx, invalid JSON, oversize, bad citations, budget exhausted, concurrent budget reservation) · AI eligibility (spy provider) · output escaping.
 
 ## Milestone 3 suite (implemented)
 
@@ -50,7 +50,15 @@ Cross-doctor authorization sweep over `url_map` (all methods) · ownership tampe
 | `test_m3_patient_boundary.py` | patient creation, ownership, CSRF, editing and stale version rejection, tombstones and history, patient/version tampering, deletion reconciliation, replay, ownership tampering, mass assignment, escaping, transaction rollback, checkpoint failure, Unicode normalization, concurrent stale edits and fresh read snapshots |
 | `test_m3_clinical_entries.py` | create/read/edit/delete/history for all six types; signed payload bindings; typed vitals storage; 20 invalid-input cases plus service-level unknown-field/float/bool rejection; unknown type 404; mass assignment; escaping on all entry pages; academic form controls (text, number, checkbox, 4 radios, native date, Flatpickr, textarea); CSRF on create/edit/delete; authentication; cross-doctor and cross-patient nested access (GET + POST, audited); deleted-patient children; malformed IDs; stale edit/delete 409; field tampering, foreign-column injection, type tampering, movement between patients (same and other doctor), missing versions, complete deletion (live and after restart), replay of older signed state, tombstone resurrection, forged insert; commit, audit-append and checkpoint failures; no-session write refusal; concurrent stale edits; demo seeding (signed/audited, refusal to re-run, unconfirmed/unknown doctor, isolation, clean `verify`) |
 
-Not covered by automated tests: visual layout, keyboard-only navigation, screen readers. The cross-doctor `url_map` sweep with all methods (planned) is still limited to the existing GET sweep plus the explicit route tests above.
+## Milestone 4 suite (implemented)
+
+| File | Covers |
+|---|---|
+| `test_m4_images.py` | upload/display/metadata/caption edit/409/delete/history; manifest bindings; EXIF and PNG text stripping, orientation; format from bytes not filename/MIME; GIF, BMP, WebP, SVG, EXE, HTML, malformed and truncated JPEG/PNG, oversized dimensions and pixel counts, decompression-bomb headers, animated PNG, empty upload, bad captions; 5 MB and 413 limits; traversal filenames; private storage (static route, config refusal inside `app/`, no paths disclosed); stored-name pattern; anonymous, cross-doctor, cross-patient, deleted-patient, deleted-image access; CSRF; mass assignment; modified bytes, swapped file, missing file, modified row/manifest, missing version, missing record, moved image (same/other doctor), replay, resurrection; staging, rename, audit, commit and checkpoint failures, orphan listing/quarantine, restart recovery; upload rate limit |
+| `test_m4_sentinel.py` | authentication; accurate counts (active, deleted, child of deleted patient); empty account; doctor isolation of counts, problems and activity; withheld records listed by ID without content; missing records; parent-unverified children; lockdown display without global details; no false success; manual verification (CSRF, GET refused, audit outcome, no repair, rate limit); activity filters and pagination; tampered audit event shown as unverifiable; CLI seeder boundary (operator context ignored inside requests; query/header/cookie/form cannot select it; confirmed doctor; channel and provenance) |
+| `test_m4_route_sweep.py` | every protected endpoint classified (owner-scoped vs self-scoped); anonymous GET → login, POST (valid CSRF) → 401 on all 38 route×method pairs; second doctor gets 404 on all 24 owner-scoped route×method pairs with no data change; self-scoped pages never contain the other doctor's identifiers |
+
+Not covered by automated tests: visual layout, keyboard-only navigation, screen readers, real disk-full behaviour (simulated with monkeypatching), and concurrent uploads racing the operator orphan command.
 
 ## Manual / browser verification (each milestone)
 

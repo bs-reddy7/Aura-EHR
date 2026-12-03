@@ -1,4 +1,4 @@
-# Frontend integration contract — M3
+# Frontend integration contract — M3/M4
 
 All routes below require a valid doctor session. Patient identifiers are random public UUIDs, not authorization credentials. Other doctors' and nonexistent patients return 404. Clinical data must remain escaped by Jinja; scripts and styles must conform to the existing CSP.
 
@@ -44,4 +44,28 @@ Integration hooks (stable for styling/tests): `data-aura-entry-section="<type>"`
 
 CSRF tokens are required for every POST. Inputs use explicit server-side allowlists. No inline JavaScript, event handlers or styles are allowed. The global Flask error templates handle 400, 404, 409 and 503; checkpoint failure 503 means the database may have committed and must be verified before retrying.
 
-Images (M4), AI (M5) and patient sharing (out of scope) are not implemented. The templates are functional minimal pages using the existing design system; visual polish may change markup but must keep the field names, endpoints, variables and `data-aura-*` hooks above, keep autoescaping, and must never show an empty state as "none recorded" while `withheld` is non-zero.
+### Medical images
+
+| Endpoint | Methods / path | Variables and input |
+|---|---|---|
+| `clinical.image_upload` | GET, POST `/patients/<patient_id>/images/new` | `form` (fields `image` = file input, `caption` ≤ 300 chars, `csrf_token`), `patient`, `max_caption`. Form must use `enctype="multipart/form-data"`. Success → redirect to `image_detail`; rejected file or caption → 400 with `form.image.errors` / `form.caption.errors`; > 6 MB request → 413; rate limit → 429. |
+| `clinical.image_detail` | GET `/patients/<patient_id>/images/<image_id>` | `patient`, `image` |
+| `clinical.image_file` | GET `/patients/<patient_id>/images/<image_id>/file` | the verified image bytes (use as `<img src>`); 404 if unauthorized, deleted or failing verification |
+| `clinical.image_edit` | GET, POST `/patients/<patient_id>/images/<image_id>/edit` | `form` (`caption`, hidden `expected_version_no`), `patient`, `image`, `max_caption`; stale → 409 |
+| `clinical.image_delete_confirmation` | GET `/patients/<patient_id>/images/<image_id>/delete` | `patient`, `image` |
+| `clinical.image_delete` | POST same path | `csrf_token`, `expected_version_no` → signed tombstone, redirect to patient |
+| `clinical.image_history` | GET `/patients/<patient_id>/images/<image_id>/history` | `patient`, `image`, `history` (newest first: `version_no`, `created_at`, `action`, `caption`, `is_deleted`); also for deleted images |
+
+`image` (verified copy): `public_id`, `caption`, `mime_type`, `byte_length`, `width`, `height`, `sha256`, `provenance`, `current_version_no`, `is_deleted`. `clinical.patient_detail` additionally passes `images` (verified, non-deleted). Hooks: `#section-images` / `data-aura-image-section`, `data-aura-image-item="<id>"`, `data-aura-image="<id>"` on the detail `<img>`, `data-aura-image-upload`, `data-aura-image-edit`. Never use the original filename (it is not stored) and never link to files directly.
+
+### AURA Sentinel
+
+| Endpoint | Methods / path | Variables and input |
+|---|---|---|
+| `sentinel.overview` | GET `/sentinel/` | `report` (`ok`, `verified_at`, `counts[type]` with `verified`/`deleted`/`withheld`/`missing` for `patient`, `clinical_entry`, `patient_image`; `problems` list of `record_type`, `public_id`, `code`, `patient_public_id`; `install_lockdown`; `install_verified_at`), `recent` (up to 10 activity rows), `recent_valid`, `just_verified=False`, `recorded=None` |
+| `sentinel.verify` | POST `/sentinel/verify` | `csrf_token`; renders the overview with `just_verified=True` and `recorded` (False under lockdown); rate limit → 429 |
+| `sentinel.activity` | GET `/sentinel/activity` | query `category` (`clinical`, `access`, `integrity`, `authentication`), `outcome` (`success`, `denied`, `failure`, `info`), `page`; variables `rows`, `has_next`, `all_valid`, `page`, `category`, `outcome`, `categories`, `outcomes` |
+
+Activity row: `seq`, `ts`, `action`, `label`, `outcome`, `valid`, `actor` ("You"/"System"), `target_type`, `target_public_id`, `patient_public_id`, `details` (only `code`, `channel`, `entry_type`, counts). Invalid rows have no target or details. Hooks: `data-aura-verification-status="verified|failed"`, `data-aura-count="<type>"` with `data-verified/deleted/withheld/missing`, `data-aura-problem="<id>"`, `data-aura-lockdown`, `data-aura-activity`, `data-aura-event="<ACTION>"`, `data-aura-event-valid`. A failed verification must never be styled as success; show "unavailable" rather than zero if a count cannot be computed.
+
+AI (M5) and patient sharing (out of scope) are not implemented. The templates are functional minimal pages using the existing design system; visual polish may change markup but must keep the field names, endpoints, variables and `data-aura-*` hooks above, keep autoescaping, and must never show an empty state as "none recorded" while `withheld` is non-zero.

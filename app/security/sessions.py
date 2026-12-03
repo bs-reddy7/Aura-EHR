@@ -29,7 +29,9 @@ COOKIE = "aura_sid"
 RENEWAL_ENDPOINTS = frozenset({"clinical.dashboard", "account.profile", "account.change_password", "account.sessions",
     "clinical.patients", "clinical.patient_create", "clinical.patient_detail", "clinical.patient_edit", "clinical.patient_history",
     "clinical.patient_delete_confirmation", "clinical.entry_create", "clinical.entry_detail", "clinical.entry_edit",
-    "clinical.entry_delete_confirmation", "clinical.entry_history"})
+    "clinical.entry_delete_confirmation", "clinical.entry_history", "clinical.image_upload", "clinical.image_detail",
+    "clinical.image_edit", "clinical.image_delete_confirmation", "clinical.image_history",
+    "sentinel.overview", "sentinel.activity"})
 
 
 class _RenewalNotNeeded(Exception):

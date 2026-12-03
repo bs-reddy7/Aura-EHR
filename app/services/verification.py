@@ -40,6 +40,7 @@ from .integrity import DOMAIN_META, verify_mac
 from .writer import WriterLock
 
 FATAL, OBJECT, NOTICE = "fatal", "object", "notice"
+CLINICAL_TYPES = ("patient", "clinical_entry", "patient_image")
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ class Finding:
 class VerificationResult:
     findings: list[Finding]
     expected: dict
-    entry_parents: dict
+    record_links: dict
     head: tuple[int, str]
     ckp_n: int
     ckp_head_mac: str
@@ -76,8 +77,9 @@ class IntegrityRuntime:
     lockdown_reason: str | None = None
     findings: list[Finding] = field(default_factory=list)
     expected: dict = field(default_factory=dict)
-    # clinical entry public_id -> patient public_id, from authenticated audit state events
-    entry_parents: dict = field(default_factory=dict)
+    # (target_type, public_id) -> (patient public_id, owner public_id) for clinical records,
+    # from authenticated audit state events (used to detect wholesale record deletion)
+    record_links: dict = field(default_factory=dict)
     head: tuple[int, str] = (0, audit.GENESIS_MAC)
     ckp_n: int = 0
     ckp_head_mac: str = ""
@@ -88,7 +90,7 @@ class IntegrityRuntime:
     def apply(self, result: VerificationResult) -> None:
         self.findings = result.findings
         self.expected = result.expected
-        self.entry_parents = result.entry_parents
+        self.record_links = result.record_links
         self.head = result.head
         self.ckp_n = result.ckp_n
         self.ckp_head_mac = result.ckp_head_mac
@@ -188,18 +190,21 @@ def verify_installation(rt: IntegrityRuntime, *, repair: bool) -> VerificationRe
 
     # --- expected state and reconciliation ---
     expected: dict = {}
-    entry_parents: dict = {}
+    record_links: dict = {}
     if chain.ok:
         for event in chain.state_events:
             expected[(event.target_type, event.target_public_id)] = (event.version_no, event.version_mac_digest)
-            if event.target_type == "clinical_entry":
-                entry_parents[event.target_public_id] = event.patient_public_id
+            if event.target_type in CLINICAL_TYPES:
+                record_links[(event.target_type, event.target_public_id)] = (
+                    event.patient_public_id,
+                    event.owner_public_id,
+                )
         findings.extend(_reconcile(keys, expected))
 
     return VerificationResult(
         findings=findings,
         expected=expected,
-        entry_parents=entry_parents,
+        record_links=record_links,
         head=(chain.head_seq, chain.head_mac) if chain.ok else audit.head_tuple(),
         ckp_n=ckp_n,
         ckp_head_mac=ckp_head_mac,
@@ -209,8 +214,8 @@ def verify_installation(rt: IntegrityRuntime, *, repair: bool) -> VerificationRe
 
 
 def _reconcile(keys: KeyRing, expected: dict) -> list[Finding]:
-    from ..models import ClinicalEntry, Patient
-    from .records import ENTRY, RecordIntegrityError, verify_entry, verify_patient
+    from ..models import ClinicalEntry, Patient, PatientImage
+    from .records import ENTRY, IMAGE, RecordIntegrityError, verify_entry, verify_image, verify_patient
     findings: list[Finding] = []
     seen: set = set()
 
@@ -257,7 +262,18 @@ def _reconcile(keys: KeyRing, expected: dict) -> list[Finding]:
         except RecordIntegrityError:
             findings.append(Finding(OBJECT, 'clinical_integrity_failure', f'{ENTRY}:{entry.public_id}'))
 
+    for image in db.session.execute(select(PatientImage)).scalars():
+        seen.add((IMAGE, image.public_id))
+        patient = patients.get(image.patient_id)
+        owner = users.get(patient.owner_id) if patient is not None else None
+        try:
+            if owner is None:
+                raise RecordIntegrityError('missing patient or owner')
+            verify_image(image, patient, owner, expected, keys, content=True)
+        except RecordIntegrityError:
+            findings.append(Finding(OBJECT, 'clinical_integrity_failure', f'{IMAGE}:{image.public_id}'))
+
     for key in expected:
-        if key[0] in (USER, SESSION, TOKEN, 'patient', 'clinical_entry') and key not in seen:
+        if key[0] in (USER, SESSION, TOKEN) + CLINICAL_TYPES and key not in seen:
             findings.append(Finding(OBJECT, "missing_row", f"{key[0]}:{key[1]}", "audited object deleted from database"))
     return findings

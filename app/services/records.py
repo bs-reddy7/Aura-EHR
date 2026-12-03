@@ -8,6 +8,7 @@ authenticated audit state before anything is disclosed or modified.
 """
 import contextvars
 import json
+import logging
 import unicodedata
 import uuid
 from contextlib import contextmanager
@@ -16,20 +17,24 @@ from datetime import date
 from flask import g, has_request_context
 from sqlalchemy import select
 
-from ..models import ClinicalEntry, Patient, RecordVersion, User, UserSession, db
+from ..models import ClinicalEntry, Patient, PatientImage, RecordVersion, User, UserSession, db
 from ..security.keys import fingerprint
-from . import clock
+from . import clock, images
 from .auth_state import check_session, check_user
 from .entry_types import ALL_FIELDS, TYPES, validate_entry
 from .integrity import canonical, mac, sha256_hex, verify_mac
-from .transactions import IntegrityLockdown, audited_write
+from .transactions import CheckpointPersistenceError, IntegrityLockdown, audited_write
 from .verification import get_runtime
 
 DOMAIN = 'AURA-CLINICAL-VERSION-v1'
 GENESIS = '0' * 64
 PAYLOAD_SCHEMA = 1
 ENTRY = 'clinical_entry'
+IMAGE = 'patient_image'
 DEMO_PROVENANCE = 'curated-demo-v1'
+CHANNEL_WEB = 'web'
+CHANNEL_CLI = 'operator-cli'
+log = logging.getLogger(__name__)
 
 # Set only by the operator seeding CLI (no HTTP request exists there). Holds the
 # provenance label written to seeded rows.
@@ -87,21 +92,32 @@ def _provenance() -> str:
     return 'user' if has_request_context() else (_operator_provenance.get() or 'user')
 
 
+def _channel() -> str:
+    """Recorded in every clinical audit event. The operator path is never active inside an
+    HTTP request, whatever the request contains (see _check_request_identity)."""
+    return CHANNEL_WEB if has_request_context() else CHANNEL_CLI
+
+
 # --------------------------------------------------------------------------- shared chain
 
 def _verify_chain(record_type: str, public_id: str, current_version_no: int, bindings: dict,
-                  snapshot: dict, expected: dict, keys) -> None:
-    """Verify every version of one record. ``bindings`` are payload fields that must hold
-    in *every* version (identity, type, patient, owner, author)."""
+                  snapshot, expected: dict, keys) -> list[dict]:
+    """Verify every version of one record and return the decoded payloads (oldest first).
+
+    ``bindings`` are payload fields that must hold in *every* version (identity, type,
+    patient, owner, author). ``snapshot`` is either the dict the latest ``data`` must equal,
+    or a callable receiving all payloads that returns True when the current row matches."""
     versions = db.session.execute(select(RecordVersion).where(
         RecordVersion.record_type == record_type, RecordVersion.record_public_id == public_id
     ).order_by(RecordVersion.version_no)).scalars().all()
     prev = GENESIS
+    payloads = []
     try:
         if len(versions) != current_version_no or not versions:
             raise RecordIntegrityError('missing version')
         for number, version in enumerate(versions, 1):
             payload = json.loads(version.payload)
+            payloads.append(payload)
             if (version.version_no != number or version.prev_mac != prev
                     or payload['version_no'] != number or payload['prev_mac'] != prev
                     or payload['schema_version'] != PAYLOAD_SCHEMA
@@ -112,16 +128,17 @@ def _verify_chain(record_type: str, public_id: str, current_version_no: int, bin
                     or not verify_mac(keys.record, DOMAIN, payload, version.mac)):
                 raise RecordIntegrityError('invalid version')
             prev = version.mac
-        if json.loads(versions[-1].payload)['data'] != snapshot:
+        if not (snapshot(payloads) if callable(snapshot) else payloads[-1]['data'] == snapshot):
             raise RecordIntegrityError('current state mismatch')
         if expected.get((record_type, public_id)) != (current_version_no, sha256_hex(prev)):
             raise RecordIntegrityError('stale or unaudited state')
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise RecordIntegrityError('malformed version') from None
+    return payloads
 
 
 def _append_version(tx, *, record_type: str, public_id: str, version_no: int, owner, patient_public_id: str,
-                    action: str, data: dict, audit_action: str, extra: dict | None = None):
+                    action: str, data: dict, audit_action: str, extra: dict | None = None, details: dict | None = None):
     prior = db.session.execute(select(RecordVersion).where(RecordVersion.record_type == record_type,
         RecordVersion.record_public_id == public_id).order_by(RecordVersion.version_no.desc()).limit(1)).scalar_one_or_none()
     previous = prior.mac if prior else GENESIS
@@ -139,7 +156,7 @@ def _append_version(tx, *, record_type: str, public_id: str, version_no: int, ow
     tx.audit(action=audit_action, outcome='success', actor_public_id=owner.public_id,
              target_type=record_type, target_public_id=public_id, patient_public_id=patient_public_id,
              owner_public_id=owner.public_id, version_no=version_no, version_mac_digest=sha256_hex(signature),
-             details={'entry_type': extra['entry_type']} if extra else None)
+             details={**(details or {}), 'channel': _channel()})
 
 
 def version_history(record_type: str, public_id: str) -> list[dict]:
@@ -250,11 +267,14 @@ def _append_entry(tx, entry, patient, owner, action):
     _append_version(tx, record_type=ENTRY, public_id=entry.public_id, version_no=entry.current_version_no,
                     owner=owner, patient_public_id=patient.public_id, action=action,
                     data=entry_snapshot(entry, patient, owner), audit_action='ENTRY_' + action.upper(),
-                    extra={'entry_type': entry.entry_type})
+                    extra={'entry_type': entry.entry_type}, details={'entry_type': entry.entry_type})
+
+
+DENIED_ACTIONS = {'patient': 'PATIENT_ACCESS_DENIED', ENTRY: 'ENTRY_ACCESS_DENIED', IMAGE: 'IMAGE_ACCESS_DENIED'}
 
 
 def _deny(tx, owner_public_id, target_type, public_id, patient_public_id=None):
-    tx.audit(action='PATIENT_ACCESS_DENIED' if target_type == 'patient' else 'ENTRY_ACCESS_DENIED',
+    tx.audit(action=DENIED_ACTIONS[target_type],
              outcome='denied', actor_public_id=owner_public_id, target_type=target_type,
              target_public_id=safe_public_id(public_id),
              patient_public_id=safe_public_id(patient_public_id) if patient_public_id else None)
@@ -316,4 +336,138 @@ def change_entry(owner_public_id: str, patient_public_id: str, entry_public_id: 
                 setattr(entry, name, value)
         entry.current_version_no += 1
         _append_entry(tx, entry, patient, owner, 'deleted' if delete else 'updated')
+        return True
+
+
+# --------------------------------------------------------------------------- medical images
+
+# Manifest fields describing the stored bytes; they may never change between versions.
+IMAGE_CONTENT_FIELDS = ('stored_name', 'mime_type', 'byte_length', 'width', 'height', 'sha256')
+
+
+def validate_caption(value) -> str:
+    text = unicodedata.normalize('NFC', value if isinstance(value, str) else '').strip()
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        raise ValueError('Remove control characters from the caption.')
+    if len(text) > images.MAX_CAPTION:
+        raise ValueError(f'Use at most {images.MAX_CAPTION} characters.')
+    return text
+
+
+def verify_image(image, patient, owner, expected, keys, *, content: bool = False):
+    """Verify an image manifest chain (and optionally the stored bytes).
+
+    Returns ``(manifest, data)`` where ``data`` is the verified file content or None.
+    Raises RecordIntegrityError for any manifest, binding, freshness or content failure.
+    """
+    if image.patient_id != patient.id:
+        raise RecordIntegrityError('invalid image binding')
+
+    def current_matches(payloads):
+        latest = payloads[-1]['data']
+        first = payloads[0]['data']
+        return (all(p['data'][k] == first[k] for p in payloads for k in IMAGE_CONTENT_FIELDS)
+                and latest['stored_name'] == image.stored_name and latest['is_deleted'] == image.is_deleted
+                and latest['patient_public_id'] == patient.public_id and latest['owner_public_id'] == owner.public_id
+                and images.MIME_EXT.get(latest['mime_type']) == '.' + image.stored_name.rsplit('.', 1)[-1]
+                and isinstance(latest['byte_length'], int) and isinstance(latest['sha256'], str))
+
+    payloads = _verify_chain(IMAGE, image.public_id, image.current_version_no,
+                             {'owner_public_id': owner.public_id, 'patient_public_id': patient.public_id,
+                              'author_public_id': owner.public_id},
+                             current_matches, expected, keys)
+    manifest = payloads[-1]['data']
+    data = None
+    if content:
+        try:
+            data = images.read_verified(manifest['stored_name'], manifest['byte_length'], manifest['sha256'])
+        except images.ContentMismatch:
+            raise RecordIntegrityError('image content') from None
+    return manifest, data
+
+
+def _append_image(tx, image, patient, owner, action, manifest):
+    _append_version(tx, record_type=IMAGE, public_id=image.public_id, version_no=image.current_version_no,
+                    owner=owner, patient_public_id=patient.public_id, action=action, data=manifest,
+                    audit_action='IMAGE_' + action.upper())
+
+
+def create_image(owner_public_id: str, patient_public_id: str, *, data: bytes, caption: str) -> str | None:
+    """Sanitize, stage and store an image for an owned patient. Returns its public ID, or
+    None if the patient is not accessible. Raises images.ImageRejected / ValueError.
+
+    Ordering: sanitize → stage (fsync) → transaction [verify patient → row + signed manifest
+    + audit → atomic rename into images/] → commit → checkpoint. Before the rename the staged
+    file is removed on any failure. After the rename the file is never deleted here: if the
+    commit fails it is an unreferenced orphan (never served; listed by the operator command
+    ``image-orphans``); if only the checkpoint fails the record is committed and the file is
+    referenced (503 + lockdown, as for every other write).
+    """
+    caption = validate_caption(caption)
+    clean = images.sanitize(data)
+    staged = images.stage(clean.data)
+    promoted = None
+    try:
+        with audited_write() as tx:
+            owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
+            _check_request_identity(tx, owner)
+            from .access import owned_patient
+            patient = owned_patient(owner_public_id, patient_public_id, report=False)
+            if patient is None:
+                _deny(tx, owner_public_id, 'patient', patient_public_id)
+                return None
+            stored_name = images.new_stored_name(clean.ext)
+            image = PatientImage(public_id=str(uuid.uuid4()), patient_id=patient.id, stored_name=stored_name,
+                                 is_deleted=False, current_version_no=1)
+            db.session.add(image)
+            db.session.flush()
+            manifest = {'patient_public_id': patient.public_id, 'owner_public_id': owner.public_id,
+                        'stored_name': stored_name, 'mime_type': clean.mime_type, 'byte_length': len(clean.data),
+                        'width': clean.width, 'height': clean.height, 'sha256': clean.sha256,
+                        'caption': caption, 'provenance': _provenance(), 'is_deleted': False}
+            _append_image(tx, image, patient, owner, 'created', manifest)
+            promoted = images.promote(staged, stored_name)
+            return image.public_id
+    except CheckpointPersistenceError:
+        raise
+    except BaseException:
+        if promoted is not None:
+            log.warning('Image upload failed after the file was placed; it is an unreferenced orphan until '
+                        'reviewed with "python -m app.cli image-orphans"')
+        raise
+    finally:
+        if promoted is None:
+            staged.unlink(missing_ok=True)
+
+
+def change_image(owner_public_id: str, patient_public_id: str, image_public_id: str, expected_version: int, *,
+                 caption: str | None = None, delete: bool = False) -> bool:
+    """Edit the caption or tombstone an image. The stored file is never modified or removed."""
+    from .access import owned_patient
+    new_caption = None if delete else validate_caption(caption)
+    with audited_write() as tx:
+        owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
+        _check_request_identity(tx, owner)
+        patient = owned_patient(owner_public_id, patient_public_id, report=False)
+        if patient is None:
+            _deny(tx, owner_public_id, 'patient', patient_public_id)
+            return False
+        image = db.session.execute(select(PatientImage).where(
+            PatientImage.patient_id == patient.id, PatientImage.public_id == image_public_id)).scalar_one_or_none()
+        if image is None:
+            _deny(tx, owner_public_id, IMAGE, image_public_id, patient.public_id)
+            return False
+        manifest, _ = verify_image(image, patient, owner, tx.rt.expected, tx.rt.keys, content=True)
+        if image.is_deleted:
+            _deny(tx, owner_public_id, IMAGE, image_public_id, patient.public_id)
+            return False
+        if image.current_version_no != expected_version:
+            raise StaleRecord()
+        manifest = dict(manifest)
+        if delete:
+            image.is_deleted = manifest['is_deleted'] = True
+        else:
+            manifest['caption'] = new_caption
+        image.current_version_no += 1
+        _append_image(tx, image, patient, owner, 'deleted' if delete else 'updated', manifest)
         return True

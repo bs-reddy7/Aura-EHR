@@ -1,0 +1,22 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, pill %}
+{% from "clinical/_image_macros.html" import image_meta %}
+{% block title %}Medical image{% endblock %}{% block page_title %}Medical image{% endblock %}
+{% block content %}
+{% call page_header(image.caption or "Medical image", patient.full_name, eyebrow="Medical images") %}
+  <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Back to patient</a>
+  <a class="btn btn-outline" href="{{ url_for('clinical.image_history', patient_id=patient.public_id, image_id=image.public_id) }}">History</a>
+  <a class="btn btn-outline" href="{{ url_for('clinical.image_delete_confirmation', patient_id=patient.public_id, image_id=image.public_id) }}">Delete</a>
+  <a class="btn btn-primary" href="{{ url_for('clinical.image_edit', patient_id=patient.public_id, image_id=image.public_id) }}">Edit caption</a>
+{% endcall %}
+<div class="row g-3">
+  <div class="col-xl-8"><section class="card"><div class="card-body">
+    <img class="img-fluid" src="{{ url_for('clinical.image_file', patient_id=patient.public_id, image_id=image.public_id) }}" alt="{{ image.caption or 'Medical image' }}" width="{{ image.width }}" height="{{ image.height }}" data-aura-image="{{ image.public_id }}">
+  </div></section></div>
+  <div class="col-xl-4"><section class="card"><div class="card-body">
+    {% if image.provenance != 'user' %}<p>{{ pill("Synthetic demonstration record", "neutral") }}</p>{% endif %}
+    {{ image_meta(image) }}
+    <p class="small text-muted mt-3 mb-0">Integrity verified: signed manifest version {{ image.current_version_no }} and the stored bytes (SHA-256) match.</p>
+  </div></section></div>
+</div>
+{% endblock %}
