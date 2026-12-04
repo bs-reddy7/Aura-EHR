@@ -295,7 +295,10 @@ def verify_doctor_records(owner_public_id: str):
         owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
         check_user(rt.keys, rt.expected, owner)
         from ..models import AIDraft
-        from .ai.drafts import verify_draft
+        try:   # Intelligence is optional and will be removed from the assessment release
+            from .ai.drafts import verify_draft
+        except ImportError:  # pragma: no cover - only without the Intelligence package
+            verify_draft = None
         counts = {'patient': _counter(), ENTRY: _counter(), IMAGE: _counter(), 'ai_draft': _counter()}
         problems = []
         seen = set()
@@ -324,8 +327,9 @@ def verify_doctor_records(owner_public_id: str):
                 select(ClinicalEntry).where(ClinicalEntry.patient_id == patient.id)).scalars()]
             children += [(IMAGE, i) for i in db.session.execute(
                 select(PatientImage).where(PatientImage.patient_id == patient.id)).scalars()]
-            children += [('ai_draft', d) for d in db.session.execute(
-                select(AIDraft).where(AIDraft.patient_id == patient.id)).scalars()]
+            if verify_draft is not None:
+                children += [('ai_draft', d) for d in db.session.execute(
+                    select(AIDraft).where(AIDraft.patient_id == patient.id)).scalars()]
             for kind, row in children:
                 seen.add((kind, row.public_id))
                 if not patient_ok:
@@ -356,3 +360,78 @@ def verify_doctor_records(owner_public_id: str):
     return SimpleNamespace(ok=not problems, verified_at=verified_at, counts=counts, problems=problems,
                            record_ids=record_ids, install_lockdown=bool(rt.lockdown_reason),
                            install_verified_at=rt.verified_at)
+
+
+# --------------------------------------------------------------------------- longitudinal views (M6)
+
+def patient_overview(owner_public_id: str, patient_public_id: str):
+    """One verified snapshot of a patient for timeline, trend and dashboard views.
+
+    Returns None if the patient is not owned, deleted or unauthentic. Otherwise:
+    ``patient`` (copy), ``registered_at`` / ``updated_at`` (signed version timestamps),
+    ``entries`` and ``images`` (verified, non-deleted copies with ``recorded_at`` = first
+    signed version time and ``modified_at`` = latest signed version time, or None), and
+    ``withheld`` (records that failed verification or are missing per the authenticated
+    audit state). Unverified records contribute nothing but are counted.
+    """
+    rt = get_runtime()
+    failures: list = []
+    with rt.writer.hold():
+        db.session.rollback()
+        refresh_if_changed(rt)
+        try:
+            owner, patient, rt = _load_owned(owner_public_id, patient_public_id)
+            payloads = verify_patient(patient, owner, rt.expected, rt.keys) if patient is not None else None
+        except RecordIntegrityError:
+            failures.append(('patient', safe_public_id(patient_public_id) or 'invalid', 'verification_failed'))
+            patient = None
+        if patient is None:
+            db.session.rollback()
+            _report_all(failures, owner_public_id)
+            return None
+        result = SimpleNamespace(patient=_patient_copy(patient), registered_at=payloads[0]['created_at'],
+                                 updated_at=payloads[-1]['created_at'] if len(payloads) > 1 else None,
+                                 entries=[], images=[], withheld=0)
+        present = set()
+        for entry in db.session.execute(select(ClinicalEntry).where(ClinicalEntry.patient_id == patient.id)
+                                        .order_by(ClinicalEntry.id)).scalars():
+            present.add(entry.public_id)
+            try:
+                entry_payloads = verify_entry(entry, patient, owner, rt.expected, rt.keys)
+            except RecordIntegrityError:
+                failures.append((ENTRY, entry.public_id, 'verification_failed'))
+                continue
+            if not entry.is_deleted:
+                copy = _entry_copy(entry)
+                copy.recorded_at = entry_payloads[0]['created_at']
+                copy.modified_at = entry_payloads[-1]['created_at'] if len(entry_payloads) > 1 else None
+                result.entries.append(copy)
+        for image in db.session.execute(select(PatientImage).where(PatientImage.patient_id == patient.id)
+                                        .order_by(PatientImage.id)).scalars():
+            present.add(image.public_id)
+            try:
+                manifest, _ = verify_image(image, patient, owner, rt.expected, rt.keys, content=True)
+            except RecordIntegrityError:
+                failures.append((IMAGE, image.public_id, 'verification_failed'))
+                continue
+            if not image.is_deleted:
+                history = version_history(IMAGE, image.public_id)        # newest first, already verified
+                copy = _image_copy(image, manifest)
+                copy.recorded_at = history[-1]['created_at']
+                copy.modified_at = history[0]['created_at'] if len(history) > 1 else None
+                result.images.append(copy)
+        failures.extend((kind, rid, 'missing_row') for kind, rid in sorted(
+            key for key, (parent, _owner) in rt.record_links.items()
+            if key[0] in (ENTRY, IMAGE) and parent == patient.public_id and key[1] not in present))
+        result.withheld = len(failures)
+        db.session.rollback()
+    _report_all(failures, owner_public_id)
+    return result
+
+
+def owned_patient_ids(owner_public_id: str, limit: int) -> list[str]:
+    """Public IDs of the doctor's non-deleted patients, newest first (owner-scoped SQL; the
+    caller verifies each patient through patient_overview before using any content)."""
+    owner = db.session.execute(select(User).where(User.public_id == owner_public_id)).scalar_one()
+    return list(db.session.execute(select(Patient.public_id).where(
+        Patient.owner_id == owner.id, Patient.is_deleted.is_(False)).order_by(Patient.id.desc()).limit(limit)).scalars())

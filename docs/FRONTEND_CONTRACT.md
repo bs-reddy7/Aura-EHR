@@ -1,4 +1,4 @@
-# Frontend integration contract — M3/M4/M5
+# Frontend integration contract — M3–M6
 
 All routes below require a valid doctor session. Patient identifiers are random public UUIDs, not authorization credentials. Other doctors' and nonexistent patients return 404. Clinical data must remain escaped by Jinja; scripts and styles must conform to the existing CSP.
 
@@ -68,7 +68,23 @@ CSRF tokens are required for every POST. Inputs use explicit server-side allowli
 
 Activity row: `seq`, `ts`, `action`, `label`, `outcome`, `valid`, `actor` ("You"/"System"), `target_type`, `target_public_id`, `patient_public_id`, `details` (only `code`, `channel`, `entry_type`, counts). Invalid rows have no target or details. Hooks: `data-aura-verification-status="verified|failed"`, `data-aura-count="<type>"` with `data-verified/deleted/withheld/missing`, `data-aura-problem="<id>"`, `data-aura-lockdown`, `data-aura-activity`, `data-aura-event="<ACTION>"`, `data-aura-event-valid`. A failed verification must never be styled as success; show "unavailable" rather than zero if a count cannot be computed.
 
-### AURA Intelligence
+### Timeline, vital trends and dashboard (M6)
+
+| Endpoint | Methods / path | Variables and input |
+|---|---|---|
+| `clinical.patient_timeline` | GET `/patients/<patient_id>/timeline` | query `type` (repeatable: `registration`, `vital`, `medication`, `allergy`, `problem`, `encounter`, `note`, `image`; none = all), `start`, `end` (ISO dates, optional; invalid values are ignored with a message), `page` (25 per page). Variables: `patient`, `items`, `total`, `has_next`, `page`, `selected`, `kinds` (key → label), `rng` (`start`, `end`, `errors`), `withheld` |
+| `clinical.patient_vitals` | GET `/patients/<patient_id>/vitals` | query `start`, `end`. Variables: `patient`, `charts`, `table`, `truncated`, `rng`, `withheld`, `max_points` (200) |
+| `clinical.dashboard` | GET `/dashboard` | `dash` (`active_patients`, `clinical_entries`, `images`, `withheld`, `report` (as Sentinel: `ok`, `verified_at`, `counts`, `problems`, `install_lockdown`), `registrations` [{patient, at}], `activity` [{patient, kind, title, at, updated, entry_id, image_id}] (8 newest), `gaps` [{patient, checks[{code, message}]}], `sampled_all`), `active_sessions`, `specialty_label` |
+
+Timeline item: `kind`, `kind_label`, `day` (ordering date), `date_kind` (`clinical` = effective date of the event; `record` = registration or upload time), `title`, `rows` ((label, text) pairs), `recorded_at` (first signed version, UTC), `modified_at` (latest signed version or None), `public_id`. Link targets: registration → `clinical.patient_history`; image → `clinical.image_detail`; other kinds → `clinical.entry_detail`.
+
+Chart object: `key` (`blood_pressure`, `heart_rate`, `temperature`, `weight`, `height`, `oxygen_saturation`), `title`, `unit` (`mmHg`, `bpm`, `°C`, `kg`, `cm`, `%`), `count` (non-null values), and `spec` = `{"labels": ["YYYY-MM-DD", …], "unit": "mmHg", "series": [{"label": "Systolic (mmHg)", "values": [120, null, 130]}]}`. Labels are in chronological order. `null` means not measured on that date and must stay a gap. Render with `<canvas data-aura-chart="chart-<key>">` plus `<script type="application/json" id="chart-<key>">{{ chart.spec | tojson }}</script>`, loading `vendor/chartjs-4.6.2/chart.umd.min.js` and `js/charts.js` via the `vendor_js` and `scripts` blocks. Only render a canvas when `count > 0`. Table row: `date`, `public_id`, `values` (display strings with units, `—` when missing), newest first.
+
+Hooks: `data-aura-timeline-link`, `data-aura-vitals-link` (patient page), `data-aura-timeline` + `data-total`, `data-aura-timeline-item="<kind>"` + `data-day`, `data-aura-timeline-filter`, `data-aura-next-page`, `data-aura-filter-error`, `data-aura-incomplete-history="<n>"`, `data-aura-vital-chart="<key>"` + `data-count`, `data-aura-vitals-filter`, `data-aura-vitals-table`, `data-aura-vitals-row`, `data-aura-stat="patients|entries|images|integrity"` + `data-value`, `data-aura-dashboard-integrity`, `data-aura-dashboard-lockdown`, `data-aura-recent-activity`, `data-aura-activity-item`, `data-aura-recent-patients`, `data-aura-completeness-summary` + `data-count`, `data-aura-gap="<code>"`, `data-aura-active-sessions`.
+
+Rules: never fill missing values with 0, never smooth lines or interpolate, and never add interpretive labels (normal/abnormal, risk). While `withheld > 0`, show the incomplete warning and never a reassuring empty state. The dashboard must not depend on Intelligence, which will be removed from the assessment release.
+
+### AURA Intelligence (presentation release only; removed from the assessment release)
 
 | Endpoint | Methods / path | Variables and input |
 |---|---|---|

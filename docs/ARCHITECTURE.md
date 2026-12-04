@@ -12,7 +12,8 @@ Browser ──HTTP (127.0.0.1)──► Waitress (1 process, 8 threads) ──�
               · auth_state · accounts · mail · integrity (canonical + HMAC) · access (owner-scoped reads)
               · records (signed clinical writes + verification) · entry_types (typed registry) · demo_seed
               · images (sanitize + private storage) · sentinel (doctor-scoped activity)
-              · ai/ (gateway, providers, eligibility, schemas, budget, drafts, quality)
+              · ai/ (gateway, providers, openai_provider, eligibility, schemas, budget, drafts)
+              · quality (deterministic completeness) · clinical_views (timeline, trends) · dashboard
   after_request: session cookie · security headers + CSP
 Storage: SQLite (AURA_DB_PATH) · AURA_KEY_DIR (4 keys) · AURA_CHECKPOINT_DIR (checkpoints, locks,
          recovery/) · instance/mail_outbox (private) · AURA_UPLOAD_DIR (staging/, images/, orphaned/; private)
@@ -126,7 +127,20 @@ SQLite and the filesystem are **not** committed atomically together; the orderin
 
 `/sentinel/` runs `access.verify_doctor_records()` live: the doctor's patients (owner-scoped SQL, including tombstoned), their entries and images (including file bytes), plus records that the authenticated audit state (`rt.record_links`) assigns to this doctor but that no longer exist. Results are counts and (type, public ID, reason) problem rows, never clinical content. `POST /sentinel/verify` (CSRF, 5 per 5 minutes per doctor) runs the same check and appends a `RECORDS_VERIFIED` audit event. Activity (`/sentinel/activity`) is filtered by `services/sentinel.py` (own actions plus actor-less system events about the doctor's account or authenticated records), MAC-verified per row, paginated (25) and filterable by category and outcome. Installation-level information is limited to the lockdown flag and the last verification timestamp; checkpoint and global audit inspection stay CLI-only.
 
-## AURA Intelligence (M5)
+## Longitudinal views and dashboard (M6)
+
+```
+route ─► access.patient_overview(owner, patient)    verified snapshot (writer-lock read, owner-scoped SQL,
+          │                                         patient/entry/image chains, signed timestamps, withheld)
+          ├─► clinical_views.timeline(...)          pure: filter, order, paginate
+          └─► clinical_views.vital_trends(...)      pure: chronological series, null gaps, bound 200
+/dashboard ─► dashboard.build(owner) ─► access.verify_doctor_records (counts, integrity)
+                                     └► access.patient_overview × ≤50 newest patients ─► quality.completeness_checks
+```
+
+The view modules never query the database, so only verified data reaches them. None of these modules imports Intelligence.
+
+## AURA Intelligence (M5; presentation release only)
 
 See `docs/AI.md` for the full design. Request flow: `app/intelligence` route (CSRF on every POST) → `services/ai/gateway.run()` → `prepare()` (writer-lock snapshot, owner-scoped SQL, `verify_patient` / `verify_entry`, missing-record detection via `rt.record_links`, eligibility per record for external providers) → `build_payload()` → budget reservation (external) → `provider.generate()` → `schemas.validate()` + alias check → `AI_REQUEST` audit event → escaped rendering. Drafts: `services/ai/drafts.py` (signed `ai_draft` versions; approval calls `records.insert_entry_in_tx`, the same function `create_entry` uses, inside one audited transaction). Startup / `verify` reconciliation and Sentinel also verify drafts. The provider object is built per request from server configuration; the OpenAI client is constructed with a fixed `base_url`.
 

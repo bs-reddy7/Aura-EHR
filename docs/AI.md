@@ -27,7 +27,9 @@ After the presentation, a separate **security-assessment release** removes the e
 | Tests | the external-provider tests in `tests/test_m5_intelligence.py` (`external` fixture, Recorder, budget, endpoint, model); keep the privacy tests that still apply |
 | Docs | this file, SECURITY.md (AI rows), FRONTEND_CONTRACT.md (external notes), README |
 
-**Two options for the remaining Intelligence feature (project lead to decide):**
+**Final decision (project lead, 3 Dec 2026): option B.** Intelligence will be removed **entirely** from the security-assessment release after the presentation. `app/services/quality.py` (deterministic completeness checks) remains; it is already used by the dashboard independently of Intelligence. The removal is **not** implemented yet. Since M6, Sentinel's and startup verification's draft checks tolerate a missing AI package (`ImportError` is skipped), and the dashboard, timeline and trends import nothing from Intelligence (tested).
+
+**Options considered:**
 - **A — keep FakeProvider-only Intelligence.** No network or external surface. Briefing, Q&A and drafts stay as clearly labelled deterministic demonstration features. Draft approval stays a real write path that assessors can test, protected by CSRF, signed state and re-verification.
 - **B — remove Intelligence entirely.**
   - Delete `app/intelligence/`, `app/services/ai/` and `app/templates/intelligence/`.

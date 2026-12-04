@@ -274,8 +274,12 @@ def _reconcile(keys: KeyRing, expected: dict) -> list[Finding]:
             findings.append(Finding(OBJECT, 'clinical_integrity_failure', f'{IMAGE}:{image.public_id}'))
 
     from ..models import AIDraft
-    from .ai.drafts import verify_draft
-    for draft in db.session.execute(select(AIDraft)).scalars():
+    try:   # Intelligence is optional and will be removed from the assessment release
+        from .ai.drafts import verify_draft
+        drafts = db.session.execute(select(AIDraft)).scalars().all()
+    except ImportError:  # pragma: no cover - only without the Intelligence package
+        drafts = []
+    for draft in drafts:
         seen.add(("ai_draft", draft.public_id))
         patient = patients.get(draft.patient_id)
         owner = users.get(patient.owner_id) if patient is not None else None

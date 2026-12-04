@@ -10,9 +10,38 @@ Presentation **7 Dec 2026**. Final submission **18 Dec 2026**. Update this file 
 | M2 | Database foundation, registration, email confirmation (outbox/SMTP), login/logout, server-side sessions, password reset/change, profile, atomic tokens, auth-state integrity, shared audit chain + checkpoints + verification, `init-db`/`verify`/`checkpoint-digest` CLI | ✅ Approved and committed `e27915d` |
 | M3 | Clinical models, `access.py`, `records.py`, patient + clinical entry CRUD with required inputs, signed record versions + tombstones, record reconciliation, verify-before-disclose (reusing the M2 audit/checkpoint/verification infrastructure) | ✅ Approved and committed `f3efb74` |
 | M4 | Secure image upload + manifest, basic Sentinel view, patient workspace, full P0 security suite | ✅ Approved and committed `dbbc775` |
-| M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, timeline, trend charts, completeness checks | ✅ AI features implemented 3 Dec (uncommitted); awaiting review. Timeline and trend charts not started (see M5 notes) |
+| M5 (P1) | AI provider layer (Fake/OpenAI), briefing → drafts/approval → curated Q&A, completeness checks | ✅ Approved and committed `fbae8aa` |
+| M6 | Clinical timeline, vital trends (Chart.js), verified physician dashboard | ✅ Implemented 3 Dec (uncommitted); awaiting review |
 | P2 | Command palette, version comparison, MFA, refinements | ⏳ |
 | — | SUS evaluation (external, 6 Dec) | ⏳ |
+
+## Release decision (3 Dec 2026)
+
+After the 7 Dec presentation, a separate security-assessment release removes **AURA Intelligence entirely** (OpenAI adapter, SDK, routes, drafts, configuration, credentials). The deterministic completeness checks (`app/services/quality.py`) remain. The checklist is in `docs/AI.md` ("Release strategy"). Not implemented yet.
+
+## Milestone 6 — actual results (3 Dec 2026)
+
+No schema change (still **6**) and no new dependency.
+
+### Done
+- [x] `access.patient_overview()`: a single verified, owner-scoped snapshot per patient (patient chain, every entry chain, image manifests and bytes, signed creation/modification times, withheld and missing counts).
+- [x] **Clinical timeline** (`/patients/<id>/timeline`): registration, vitals, medications, allergies, conditions, encounters, notes and images. Newest first by clinical date; registration and images use their record date, labelled "recorded". Created and last-modified record timestamps are shown separately. Type checkboxes, date range, 25 per page, links to the source records. Kept separate from the security audit history. Withheld or missing records produce an "Incomplete history" warning, never a misleading empty state.
+- [x] **Vital trends** (`/patients/<id>/vitals`): six Chart.js charts (BP systolic/diastolic, heart rate, temperature, weight, height, SpO₂) with units. Chronological order; null gaps for missing values (never zero); straight segments (smoothing removed from `static/js/charts.js`); date range; at most 200 most recent measurements; per-chart empty states; accessible table. Data passes through a `<script type="application/json">` block (CSP unchanged). No interpretation.
+- [x] **Dashboard**: placeholder cards replaced with verified counts (active patients, entries, images), integrity status, Sentinel link, recent clinical activity, recent registrations, completeness gaps, and integrity and lockdown alerts. No Intelligence dependency (tested in a subprocess).
+- [x] All-routes sweep extended to 49 anonymous route×method pairs and 34 cross-doctor pairs.
+- [x] Tests: **607 passed** (585 + 22 in `test_m6_views.py`), coverage **93%** (`clinical_views`, `dashboard`, `quality` 100%, `access` 98%). `pip-audit`: no known vulnerabilities. `pip check`: OK. `git diff --check`: clean.
+- [x] Browser smoke test (headless Chromium, throwaway installation):
+  - **Dashboard:** 5 / 27 / 0, integrity verified, 8 activity rows, 4 patients with gaps; links to patient, records and Sentinel work.
+  - **Timeline:** 11 items, newest first; filtering to type=vital from 2026-06-01 → 2 items.
+  - **Vital trends:** all six charts rendered; tooltip shows "Systolic 139, Diastolic 88"; the legend toggle hides diastolic; temperature and height show single points; the table has 3 rows.
+  - **Tampering:** after modifying a vital under the running server, the timeline and charts excluded it with the incomplete warning, and the dashboard showed the integrity alert with entries 26.
+  - No console errors.
+
+### Limitations
+- The x-axis is categorical (one tick per measurement date, not proportional in time), because no Chart.js date adapter is vendored. This is stated on the page.
+- Dashboard activity, registrations and completeness cover the 50 most recently created patients; counts and integrity cover all of them. Each dashboard view runs a full verification of the doctor's records (fine at prototype scale).
+- Images and registration have no clinical date, so they are placed on the timeline by their record date (labelled).
+- Not done: dark-mode, mobile and keyboard checks of the new pages.
 
 ## Milestone 5 — actual results (3 Dec 2026)
 

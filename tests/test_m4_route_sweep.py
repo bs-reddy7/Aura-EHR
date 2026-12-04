@@ -22,6 +22,7 @@ OWNER_SCOPED = {
     'clinical.entry_delete_confirmation', 'clinical.entry_history',
     'clinical.image_upload', 'clinical.image_detail', 'clinical.image_file', 'clinical.image_edit',
     'clinical.image_delete', 'clinical.image_delete_confirmation', 'clinical.image_history',
+    'clinical.patient_timeline', 'clinical.patient_vitals',
     'intelligence.workspace', 'intelligence.briefing', 'intelligence.ask', 'intelligence.draft_create',
     'intelligence.draft_detail', 'intelligence.draft_edit', 'intelligence.draft_reject', 'intelligence.draft_approve',
 }
@@ -107,7 +108,7 @@ def test_anonymous_requests_are_denied_on_every_route_and_method(app, logged_in)
                 resp = _post(anon, url, token)
                 assert resp.status_code == 401, (rule.endpoint, method, resp.status_code)
             checked += 1
-    assert checked == 47  # every protected route x method (M1-M5)
+    assert checked == 49  # every protected route x method (M1-M6)
     assert _snapshot(dirs) == before
 
 
@@ -125,7 +126,7 @@ def test_second_doctor_gets_404_for_every_owner_scoped_route(app, logged_in):
             resp = other.get(url) if method == 'GET' else _post(other, url, token)
             assert resp.status_code == 404, (rule.endpoint, method, resp.status_code)
             checked += 1
-    assert checked == 32  # 27 endpoints, 5 with GET and POST
+    assert checked == 34  # 29 endpoints, 5 with GET and POST
     assert _snapshot(dirs) == before
 
 

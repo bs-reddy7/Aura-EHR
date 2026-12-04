@@ -31,7 +31,8 @@ RENEWAL_ENDPOINTS = frozenset({"clinical.dashboard", "account.profile", "account
     "clinical.patient_delete_confirmation", "clinical.entry_create", "clinical.entry_detail", "clinical.entry_edit",
     "clinical.entry_delete_confirmation", "clinical.entry_history", "clinical.image_upload", "clinical.image_detail",
     "clinical.image_edit", "clinical.image_delete_confirmation", "clinical.image_history",
-    "sentinel.overview", "sentinel.activity", "intelligence.workspace", "intelligence.draft_detail",
+    "sentinel.overview", "sentinel.activity", "clinical.patient_timeline", "clinical.patient_vitals",
+    "intelligence.workspace", "intelligence.draft_detail",
     "intelligence.drafts_overview"})
 
 

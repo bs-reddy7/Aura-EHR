@@ -17,7 +17,7 @@ from wtforms.validators import DataRequired, Length
 from ..auth.forms import SPECIALTY_LABELS
 from ..services import accounts
 from ..security.ratelimit import RateLimited, limiter
-from ..services import access, images, records
+from ..services import access, clinical_views, dashboard as dashboard_service, images, records
 from ..services.entry_types import BY_SLUG, TYPES, EntryValidationError
 from ..services.transactions import audited_write, report_integrity_failure
 
@@ -447,4 +447,36 @@ def dashboard():
         "clinical/dashboard.html",
         active_sessions=len(accounts.active_sessions(g.user)),
         specialty_label=SPECIALTY_LABELS.get(g.user.specialty, g.user.specialty),
+        dash=dashboard_service.build(g.user.public_id),
     )
+
+
+# --------------------------------------------------------------------------- longitudinal views (M6)
+
+def _overview_or_404(patient_id):
+    overview = access.patient_overview(g.user.public_id, patient_id)
+    if overview is None:
+        _not_found(patient_id)
+    return overview
+
+
+@bp.get('/patients/<patient_id>/timeline')
+def patient_timeline(patient_id):
+    overview = _overview_or_404(patient_id)
+    selected = [k for k in request.args.getlist('type') if k in clinical_views.TIMELINE_KINDS]
+    rng = clinical_views.parse_range(request.args.get('start'), request.args.get('end'))
+    page = max(request.args.get('page', 1, type=int) or 1, 1)
+    items, total, has_next = clinical_views.timeline(overview, kinds=set(selected) or None, rng=rng, page=page)
+    return render_template('clinical/timeline.html', patient=overview.patient, items=items, total=total,
+                           has_next=has_next, page=page, selected=selected, kinds=clinical_views.TIMELINE_KINDS,
+                           rng=rng, withheld=overview.withheld)
+
+
+@bp.get('/patients/<patient_id>/vitals')
+def patient_vitals(patient_id):
+    overview = _overview_or_404(patient_id)
+    rng = clinical_views.parse_range(request.args.get('start'), request.args.get('end'))
+    charts, table, truncated = clinical_views.vital_trends(overview, rng)
+    return render_template('clinical/vitals.html', patient=overview.patient, charts=charts, table=table,
+                           truncated=truncated, rng=rng, withheld=overview.withheld,
+                           max_points=clinical_views.MAX_TREND_POINTS)
