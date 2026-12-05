@@ -1,0 +1,162 @@
+{
+ "format": "aura-mesh-1",
+ "source": "BodyParts3D, (c) The Database Center for Life Science, licensed under CC BY-SA 2.1 Japan. Reduced and merged from github.com/Kevin-Mattheus-Moerman/BodyParts3D @ 2c83c698788c.",
+ "center": [
+  -0.867450518668818,
+  -91.5353372223739,
+  814.093168732614
+ ],
+ "scale": 827.5872464155741,
+ "groups": [
+  {
+   "name": "skeleton",
+   "layer": "skeleton",
+   "role": "bone",
+   "vertices": 30502,
+   "faces": 60000,
+   "positions": 0,
+   "indices": 183012,
+   "indexType": "u16"
+  },
+  {
+   "name": "nervous",
+   "layer": "nerves",
+   "role": "nerve",
+   "vertices": 15008,
+   "faces": 30000,
+   "positions": 543012,
+   "indices": 633060,
+   "indexType": "u16"
+  },
+  {
+   "name": "heart",
+   "layer": "organs",
+   "role": "heart",
+   "vertices": 3388,
+   "faces": 5998,
+   "positions": 813060,
+   "indices": 833388,
+   "indexType": "u16"
+  },
+  {
+   "name": "lungs",
+   "layer": "organs",
+   "role": "lung",
+   "vertices": 4001,
+   "faces": 7998,
+   "positions": 869376,
+   "indices": 893384,
+   "indexType": "u16"
+  },
+  {
+   "name": "liver",
+   "layer": "organs",
+   "role": "liver",
+   "vertices": 2001,
+   "faces": 3998,
+   "positions": 941372,
+   "indices": 953380,
+   "indexType": "u16"
+  },
+  {
+   "name": "stomach",
+   "layer": "organs",
+   "role": "gut",
+   "vertices": 1252,
+   "faces": 2500,
+   "positions": 977368,
+   "indices": 984880,
+   "indexType": "u16"
+  },
+  {
+   "name": "intestines",
+   "layer": "organs",
+   "role": "gut",
+   "vertices": 4620,
+   "faces": 9000,
+   "positions": 999880,
+   "indices": 1027600,
+   "indexType": "u16"
+  },
+  {
+   "name": "kidneys",
+   "layer": "organs",
+   "role": "kidney",
+   "vertices": 1003,
+   "faces": 1998,
+   "positions": 1081600,
+   "indices": 1087620,
+   "indexType": "u16"
+  },
+  {
+   "name": "spleen",
+   "layer": "organs",
+   "role": "spleen",
+   "vertices": 501,
+   "faces": 998,
+   "positions": 1099608,
+   "indices": 1102616,
+   "indexType": "u16"
+  },
+  {
+   "name": "pancreas",
+   "layer": "organs",
+   "role": "pancreas",
+   "vertices": 501,
+   "faces": 998,
+   "positions": 1108604,
+   "indices": 1111612,
+   "indexType": "u16"
+  },
+  {
+   "name": "muscles",
+   "layer": "muscles",
+   "role": "muscle",
+   "vertices": 37634,
+   "faces": 70000,
+   "positions": 1117600,
+   "indices": 1343404,
+   "indexType": "u16"
+  },
+  {
+   "name": "skin",
+   "layer": "skin",
+   "role": "skin",
+   "vertices": 20806,
+   "faces": 44998,
+   "positions": 1763404,
+   "indices": 1888240,
+   "indexType": "u16"
+  },
+  {
+   "name": "underwear",
+   "layer": "skin",
+   "role": "underwear",
+   "vertices": 480,
+   "faces": 880,
+   "positions": 2158228,
+   "indices": 2161108,
+   "indexType": "u16"
+  },
+  {
+   "name": "scrub_pants",
+   "layer": "clothes",
+   "role": "scrubs",
+   "vertices": 3600,
+   "faces": 6960,
+   "positions": 2166388,
+   "indices": 2187988,
+   "indexType": "u16"
+  },
+  {
+   "name": "scrub_top",
+   "layer": "clothes",
+   "role": "scrubs",
+   "vertices": 1240,
+   "faces": 2240,
+   "positions": 2229748,
+   "indices": 2237188,
+   "indexType": "u16"
+  }
+ ]
+}

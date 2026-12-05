@@ -1,0 +1,66 @@
+{
+ "format": "aura-mesh-1",
+ "source": "BodyParts3D, (c) The Database Center for Life Science, licensed under CC BY-SA 2.1 Japan. Reduced and merged from github.com/Kevin-Mattheus-Moerman/BodyParts3D @ 2c83c698788c.",
+ "center": [
+  21.27995014190674,
+  -115.11108166764275,
+  1232.3250122070312
+ ],
+ "scale": 105.03497314453125,
+ "groups": [
+  {
+   "name": "wall",
+   "role": "myocardium",
+   "vertices": 8301,
+   "faces": 16000,
+   "positions": 0,
+   "indices": 49808,
+   "indexType": "u16"
+  },
+  {
+   "name": "coronary_arteries",
+   "role": "artery",
+   "vertices": 2029,
+   "faces": 4000,
+   "positions": 145808,
+   "indices": 157984,
+   "indexType": "u16"
+  },
+  {
+   "name": "cardiac_veins",
+   "role": "vein",
+   "vertices": 1512,
+   "faces": 3000,
+   "positions": 181984,
+   "indices": 191056,
+   "indexType": "u16"
+  },
+  {
+   "name": "aorta",
+   "role": "artery",
+   "vertices": 1542,
+   "faces": 3000,
+   "positions": 209056,
+   "indices": 218308,
+   "indexType": "u16"
+  },
+  {
+   "name": "venae_cavae",
+   "role": "vein",
+   "vertices": 1021,
+   "faces": 2000,
+   "positions": 236308,
+   "indices": 242436,
+   "indexType": "u16"
+  },
+  {
+   "name": "pulmonary_veins",
+   "role": "vein",
+   "vertices": 663,
+   "faces": 1199,
+   "positions": 254436,
+   "indices": 258416,
+   "indexType": "u16"
+  }
+ ]
+}
