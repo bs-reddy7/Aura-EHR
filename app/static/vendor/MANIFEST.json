@@ -5,7 +5,8 @@
     "chartjs-4.6.2": "npm chart.js@4.6.2",
     "flatpickr-4.6.13": "npm flatpickr@4.6.13",
     "inter-5.3.0": "npm @fontsource-variable/inter@5.3.0",
-    "tabler-icons-3.55.0": "npm @tabler/icons@3.55.0 (subset sprite)"
+    "tabler-icons-3.55.0": "npm @tabler/icons@3.55.0 (subset sprite)",
+    "three-0.187.0": "npm three@0.187.0 (build/three.module.js, build/three.core.js, LICENSE; tarball sha512 verified against npm registry integrity)"
   },
   "files": {
     "chartjs-4.6.2/chart.umd.min.js": "3f288f4f26882c26b58931fb586a9b4f30370b5de38d69dc005b0bd05b08e113",
@@ -23,6 +24,9 @@
     "tabler-1.8.1/tabler.min.js": "8fd15a187ffa605a700bb9549725f5de4411ab0c5b6500c48526a2ad7bc10cb6",
     "tabler-1.8.1/tabler.min.js.map": "df594d4fb23455beedbfcbd80918c99d3a43261d9bf604b56d1736f92b13a8c0",
     "tabler-icons-3.55.0/LICENSE.txt": "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db",
-    "tabler-icons-3.55.0/sprite.svg": "ca7568b1692623c0bbcce733dbbc0616e420d8635a94008ec17bc1957acf6abe"
+    "tabler-icons-3.55.0/sprite.svg": "ca7568b1692623c0bbcce733dbbc0616e420d8635a94008ec17bc1957acf6abe",
+    "three-0.187.0/LICENSE": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+    "three-0.187.0/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "three-0.187.0/three.module.js": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
   }
 }
