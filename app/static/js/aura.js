@@ -141,6 +141,26 @@
     update();
   });
 
+  /* ---------------- Image upload preview (local only; nothing is sent until submit) ---------------- */
+  document.querySelectorAll("input[type=file][data-aura-image-preview]").forEach(function (input) {
+    var img = document.getElementById(input.getAttribute("data-aura-image-preview"));
+    if (!img || !window.FileReader) { return; }
+    input.addEventListener("change", function () {
+      var file = input.files && input.files[0];
+      img.classList.remove("is-visible");
+      img.removeAttribute("src");
+      if (!file || !/^image\/(jpeg|png)$/.test(file.type) || file.size > 5 * 1024 * 1024) { return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (typeof reader.result === "string" && reader.result.indexOf("data:image/") === 0) {
+          img.src = reader.result;            /* data: URL — allowed by img-src 'self' data: */
+          img.classList.add("is-visible");
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+
   /* ---------------- Toasts ---------------- */
   window.AURA_TOAST = function (title, message) {
     var region = document.getElementById("aura-toast-region");

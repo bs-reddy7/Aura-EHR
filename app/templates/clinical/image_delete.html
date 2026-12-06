@@ -1,17 +1,26 @@
 {% extends 'layouts/workspace.html' %}
-{% from "components/ui.html" import page_header %}
+{% from "components/ui.html" import icon %}
 {% from "clinical/_image_macros.html" import image_meta %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), (image.caption or "Medical image", url_for("clinical.image_detail", patient_id=patient.public_id, image_id=image.public_id)), ("Delete", None)] %}
 {% block title %}Delete image{% endblock %}{% block page_title %}Delete image{% endblock %}
 {% block content %}
-{{ page_header("Delete image?", patient.full_name) }}
-<section class="card"><div class="card-body">
-  {{ image_meta(image) }}
-  <p class="mt-3">The image will no longer be shown. A signed deletion record is added; the stored file and the authenticated history are retained.</p>
-  <form method="post" action="{{ url_for('clinical.image_delete', patient_id=patient.public_id, image_id=image.public_id) }}" class="d-flex gap-2">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="expected_version_no" value="{{ image.current_version_no }}">
-    <button type="submit" class="btn btn-danger">Confirm deletion</button>
-    <a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">Cancel</a>
-  </form>
-</div></section>
+<section class="card aura-confirm" data-aura-delete-confirm="image">
+  <div class="card-body">
+    <div class="aura-confirm-icon">{{ icon("trash") }}</div>
+    <div class="aura-eyebrow">Medical images</div>
+    <h1>Delete this image?</h1>
+    <p class="text-muted">{{ patient.full_name }}</p>
+    <div class="aura-version-body mb-3 py-3">{{ image_meta(image) }}</div>
+    <ul>
+      <li>The image will no longer be shown in the patient record or timeline.</li>
+      <li>A signed deletion record is added; the stored file and the authenticated history are retained.</li>
+    </ul>
+    <form method="post" action="{{ url_for('clinical.image_delete', patient_id=patient.public_id, image_id=image.public_id) }}" class="d-flex flex-wrap gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="expected_version_no" value="{{ image.current_version_no }}">
+      <button type="submit" class="btn btn-danger">{{ icon("trash") }}Delete image</button>
+      <a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">Cancel</a>
+    </form>
+  </div>
+</section>
 {% endblock %}

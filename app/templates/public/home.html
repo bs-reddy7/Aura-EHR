@@ -1,91 +1,194 @@
 {% extends "layouts/public.html" %}
-{% from "components/ui.html" import icon, pill %}
-{% block title %}Secure, physician-first health records{% endblock %}
+{% from "components/site.html" import ecg_line, heart_still, panel, shot, shot_caption, site_assets, site_scripts %}
+{% if intelligence_available %}{% import "public/_intelligence.html" as intelligence %}{% endif %}
+{% block title %}More than data. A human story.{% endblock %}
+{% block vendor_css %}{{ site_assets() }}{% endblock %}
+{% block scripts %}{{ site_scripts() }}{% endblock %}
 
 {% block content %}
-<section class="aura-hero">
-  <div class="container-xl">
-    <div class="aura-kicker">{{ pill("University Health Informatics project", "accent", dot=True) }}</div>
-    <h1>Health records built around the physician.</h1>
-    <p class="lead">
-      AURA is a locally hosted electronic health record that combines clear clinical workflows,
-      physician-reviewed AI assistance and cryptographic record integrity — designed to keep each
-      doctor's patients strictly their own.
-    </p>
-    <div class="aura-hero-actions">
-      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Register as a doctor {{ icon("arrow-right") }}</a>
-      <a class="btn btn-outline btn-lg" href="{{ url_for('public.about_ehr') }}">What is an EHR?</a>
+{#- One continuous story. Sticky layers (atmosphere, heart stage, chapter scale) stay in the
+    viewport while the chapter sections scroll over them; without the cinematic mode
+    (small screens, reduced motion, no JavaScript) the layers only frame the opening and
+    the chapters read as a normal editorial page. -#}
+<div class="x-story" data-aura-story>
+
+  <div class="x-layer x-atmos">
+    <span class="x-glow" aria-hidden="true"></span>
+    <span class="x-glow x-glow-2" aria-hidden="true"></span>
+    <svg class="x-orbit" aria-hidden="true" viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none" focusable="false">
+      <ellipse cx="800" cy="470" rx="640" ry="190"/>
+      <ellipse cx="800" cy="470" rx="470" ry="300"/>
+    </svg>
+    <div class="x-ecg" data-aura-pulse aria-hidden="true">{{ ecg_line() }}</div>
+    <div class="x-panels x-panels-back">
+      {{ panel("dashboard", "The AURA physician dashboard with verified counts of patients, clinical entries and images, the integrity status and recent activity", 2400, 1500, "x-p-dashboard", small=1200, large=2400) }}
+      {{ panel("timeline", "AURA clinical timeline for a fictional patient", 1600, 665, "x-p-timeline") }}
+      {{ panel("image", "A synthetic test image in AURA with its format, dimensions and SHA-256 digest", 1600, 835, "x-p-image") }}
+      {{ panel("sentinel", "AURA Sentinel after verifying a doctor’s records, with counts per record type", 1600, 1000, "x-p-sentinel") }}
+      {% if intelligence_available %}{{ intelligence.panel() }}{% endif %}
     </div>
   </div>
-</section>
 
-<section class="aura-section" aria-labelledby="subsystems-title">
-  <div class="container-xl">
-    <div class="row mb-5">
-      <div class="col-lg-7">
-        <div class="aura-eyebrow">Three subsystems</div>
-        <h2 id="subsystems-title">One record, three responsibilities.</h2>
-      </div>
+  <div class="x-layer x-stage">
+    <div class="x-heart" data-aura-heart-wrap aria-hidden="true">
+      {{ heart_still("x-heart-still") }}
+      {{ heart_still("x-heart-still x-heart-story", variant="-story") }}
+      <canvas class="x-heart-canvas" data-aura-heart
+              data-module="{{ url_for('static', filename='js/heart-stage.js') }}"
+              data-model="{{ url_for('static', filename='vendor/bodyparts3d-4.0/aura-heart.glb') }}"></canvas>
     </div>
-    <div class="row g-4">
-      <div class="col-md-4">
-        <article class="card h-100 aura-feature"><div class="card-body">
-          <div class="aura-feature-icon">{{ icon("stethoscope") }}</div>
-          <h3>AURA Clinical</h3>
-          <p>Patient records, encounters, medications, allergies, medical images, a longitudinal timeline and health trends — scoped to the treating doctor.</p>
-        </div></article>
-      </div>
-      <div class="col-md-4">
-        <article class="card h-100 aura-feature"><div class="card-body">
-          <div class="aura-feature-icon">{{ icon("sparkles") }}</div>
-          <h3>AURA Intelligence</h3>
-          <p>Patient briefings, record-grounded questions and documentation drafts. Every output is untrusted until a physician reviews and approves it.</p>
-        </div></article>
-      </div>
-      <div class="col-md-4">
-        <article class="card h-100 aura-feature"><div class="card-body">
-          <div class="aura-feature-icon">{{ icon("shield-check") }}</div>
-          <h3>AURA Sentinel</h3>
-          <p>Authenticated audit history, integrity verification of every record version and detection of unauthorised changes, deletion and rollback.</p>
-        </div></article>
-      </div>
+    <svg class="x-paths" aria-hidden="true" viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none" focusable="false">
+      {% for y in [234, 302, 370, 438, 506, 574, 642, 710] %}
+      <path data-x-path d="M520 {{ 460 + (loop.index0 - 3.5) * 12 }} C 600 {{ 460 + (loop.index0 - 3.5) * 12 }}, 620 {{ y }}, 690 {{ y }}" pathLength="1" stroke-dasharray="1 1"/>
+      {% endfor %}
+    </svg>
+    <ol class="x-record-types" aria-hidden="true">
+      {% for label in ["Registration", "Vital signs", "Medications", "Allergies", "Conditions", "Encounters", "Clinical notes", "Medical images"] %}
+      <li data-x-label><span class="x-mono">{{ "%02d" % loop.index }}</span>{{ label }}</li>
+      {% endfor %}
+    </ol>
+    <div class="x-panels x-panels-front">
+      {{ panel("patient", "A fictional patient record in AURA with vital signs, medications and allergies", 1600, 1000, "x-p-patient") }}
+      {{ panel("vitals", "AURA vital trends: blood pressure and heart rate for a fictional patient", 1600, 531, "x-p-vitals") }}
     </div>
   </div>
-</section>
 
-<section class="aura-section" aria-labelledby="principles-title">
-  <div class="container-xl">
-    <div class="row g-5 align-items-start">
-      <div class="col-lg-5">
-        <div class="aura-eyebrow">Security by design</div>
-        <h2 id="principles-title">Principles, not promises.</h2>
-        <p class="mt-3">AURA is built for authorised adversarial testing. Its controls and their limits are documented openly — no system is unhackable, and AURA does not claim to be.</p>
-      </div>
-      <div class="col-lg-7">
-        <ul class="aura-list">
-          <li>{{ icon("lock") }}<span><strong>Deny by default.</strong> Every page requires authorisation unless explicitly public; doctors can only reach their own patients.</span></li>
-          <li>{{ icon("fingerprint") }}<span><strong>Authenticated records.</strong> Append-only versions signed with HMAC-SHA256, reconciled against a hash-chained audit log and protected checkpoints.</span></li>
-          <li>{{ icon("key") }}<span><strong>Strong authentication.</strong> Argon2id password hashing, long passphrases, revocable server-side sessions and single-use email tokens.</span></li>
-          <li>{{ icon("brain") }}<span><strong>Bounded AI.</strong> No database, file or tool access; external inference only for curated synthetic data; physician approval for every draft.</span></li>
-          <li>{{ icon("server") }}<span><strong>Local first.</strong> Runs on the physician's machine with no telemetry, no CDNs and no external services by default.</span></li>
-        </ul>
+  <div class="x-layer x-overlay">
+    <nav class="x-gauge" aria-label="Chapters" data-x-gauge>
+      <ol>
+        <li><a href="#heartbeat" data-x-gauge-link="heartbeat"><span class="x-mono">01</span> Heartbeat</a></li>
+        <li><a href="#record" data-x-gauge-link="record"><span class="x-mono">02</span> Record</a></li>
+        <li><a href="#clinical" data-x-gauge-link="clinical"><span class="x-mono">03</span> Clinical</a></li>
+        <li><a href="#sentinel" data-x-gauge-link="sentinel"><span class="x-mono">04</span> Sentinel</a></li>
+        {% if intelligence_available %}<li><a href="#intelligence" data-x-gauge-link="intelligence"><span class="x-mono">05</span> Intelligence</a></li>{% endif %}
+        <li><a href="#begin" data-x-gauge-link="begin"><span class="x-mono">{{ "06" if intelligence_available else "05" }}</span> Begin</a></li>
+      </ol>
+      <span class="x-gauge-track" aria-hidden="true"><span class="x-gauge-fill" data-x-gauge-fill></span></span>
+    </nav>
+  </div>
+
+  {# ---------------------------------------------------------------- 01 Heartbeat #}
+  <section class="x-ch x-hero" id="heartbeat" data-x-chapter="heartbeat" aria-labelledby="hero-title">
+    <p class="x-annot x-annot-tl"><span class="x-mono">01</span> A human story</p>
+    <p class="x-annot x-annot-tr">University Health Informatics project · Fictional data only</p>
+    <h1 id="hero-title" class="x-title">
+      <span class="x-mask x-mask-1"><span class="x-line x-enter-1" data-x-hero-line>More than data.</span></span>
+      <span class="x-mask x-mask-2"><span class="x-line x-enter-2" data-x-hero-line><em class="s-serif">A human story.</em></span></span>
+    </h1>
+    <div class="x-hero-foot x-enter-3" data-x-hero-foot>
+      <p class="x-lede">A more human approach to managing, protecting and understanding clinical information.</p>
+      <div class="s-actions">
+        <a class="s-btn s-btn-primary" href="{{ url_for('auth.register') }}">Register as a doctor<svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="s-btn s-btn-line" href="{{ url_for('auth.login') }}">Sign in</a>
       </div>
     </div>
-  </div>
-</section>
+    <div class="x-hero-meta x-enter-3" data-x-hero-foot>
+      <p>Anatomical glass illustration · decorative, not patient monitoring</p>
+      <button type="button" class="s-motion-toggle" data-aura-motion-toggle aria-pressed="false" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="s-i-pause" d="M5.5 3.5v9M10.5 3.5v9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="s-i-play" d="M5 3.5v9l7.5-4.5z" fill="currentColor"/></svg>
+        <span data-aura-motion-label>Pause motion</span>
+      </button>
+    </div>
+  </section>
 
-<section class="aura-section-tight" aria-label="Data notice">
-  <div class="container-xl">
-    <div class="card"><div class="card-body d-flex flex-column flex-md-row gap-3 align-items-md-center justify-content-between">
-      <div class="d-flex gap-3 align-items-start">
-        <span class="aura-feature-icon mb-0">{{ icon("alert-triangle") }}</span>
-        <div>
-          <h2 class="h3 mb-1">Synthetic data only</h2>
-          <p class="mb-0">AURA is an academic prototype. Never enter real patient information.</p>
+  {# ---------------------------------------------------------------- 02 Record #}
+  <section class="x-ch x-record" id="record" data-x-chapter="record" aria-labelledby="record-title">
+    <div class="x-copy x-copy-right">
+      <p class="x-chapter-no"><span class="x-mono">02</span> Every record</p>
+      <h2 id="record-title" class="x-h2"><span class="x-mask"><span class="x-line" data-x-reveal>One patient.</span></span> <span class="x-mask"><span class="x-line" data-x-reveal><em class="s-serif">One chronology.</em></span></span></h2>
+      <p class="x-body">A record in AURA is a longitudinal story kept by the treating doctor. Every entry is versioned, bound to its patient and signed when it is written; edits never overwrite history.</p>
+      <ul class="x-types-list">
+        <li>Registration</li><li>Vital signs</li><li>Medications</li><li>Allergies</li>
+        <li>Conditions</li><li>Encounters</li><li>Clinical notes</li><li>Medical images</li>
+      </ul>
+    </div>
+  </section>
+
+  {# ---------------------------------------------------------------- 03 Clinical #}
+  <section class="x-ch x-clinical" id="clinical" data-x-chapter="clinical" aria-labelledby="clinical-title">
+    <div class="x-copy x-copy-left x-copy-low">
+      <p class="x-chapter-no"><span class="x-mono">03</span> AURA Clinical</p>
+      <h2 id="clinical-title" class="x-h2"><span class="x-mask"><span class="x-line" data-x-reveal>The whole patient,</span></span> <span class="x-mask"><span class="x-line" data-x-reveal><em class="s-serif">in order.</em></span></span></h2>
+      <p class="x-body">Patient records with six structured entry types, a longitudinal timeline, vital-sign trends that keep gaps as gaps, and medical images verified on every view — around a dashboard that counts only verified records.</p>
+    </div>
+    <div class="x-inline-figures">
+      <figure class="x-inline">{{ shot("patient", "A fictional patient record in AURA with vital signs, medications and allergies", 1600, 1000, "92vw") }}{{ shot_caption("Screenshot · patient record · fictional data") }}</figure>
+      <figure class="x-inline">{{ shot("vitals", "AURA vital trends: blood pressure and heart rate for a fictional patient", 1600, 531, "92vw") }}{{ shot_caption("Screenshot · vital trends · fictional patient") }}</figure>
+      <figure class="x-inline">{{ shot("timeline", "AURA clinical timeline for a fictional patient", 1600, 665, "92vw") }}{{ shot_caption("Screenshot · clinical timeline · fictional patient") }}</figure>
+      <figure class="x-inline">{{ shot("image", "A synthetic test image in AURA with its format, dimensions and SHA-256 digest", 1600, 835, "92vw") }}{{ shot_caption("Screenshot · synthetic test image · fictional patient") }}</figure>
+    </div>
+  </section>
+
+  {# ---------------------------------------------------------------- 04 Sentinel #}
+  <section class="x-ch x-sentinel" id="sentinel" data-x-chapter="sentinel" aria-labelledby="security-title">
+    <div class="x-copy x-copy-right x-copy-wide">
+      <p class="x-chapter-no"><span class="x-mono">04</span> AURA Sentinel</p>
+      <h2 id="security-title" class="x-h2"><span class="x-mask"><span class="x-line" data-x-reveal>An altered record</span></span> <span class="x-mask"><span class="x-line" data-x-reveal><em class="s-serif">does not</em> reach the screen.</span></span></h2>
+      <p class="x-body">Every record version is signed with a key kept outside the database and recomputed before it is shown. If a stored value is changed directly, the signatures no longer match: the record is withheld and the failure appears in AURA Sentinel.</p>
+
+      <div class="s-sim" data-aura-sim data-state="verified">
+        <div class="s-sim-head">
+          <span class="s-sim-tag">Educational simulation</span>
+          <span>Runs only in your browser · fictional values · nothing is sent</span>
         </div>
+        <ol class="s-sim-steps" aria-label="Simulation steps">
+          <li class="is-done">Signed when written</li>
+          <li data-aura-sim-step="alter">Stored value altered</li>
+          <li class="is-done" data-aura-sim-step="verify">Verified before display</li>
+        </ol>
+        <dl class="s-sim-record">
+          <div><dt>Record</dt><dd>vital_signs · version 3</dd></div>
+          <div><dt>Patient</dt><dd>F-0412 (fictional)</dd></div>
+          <div><dt>Date</dt><dd>2026-11-18</dd></div>
+          <div class="s-sim-field" data-aura-sim-field><dt>Systolic</dt><dd><span class="s-sim-value" data-aura-sim-value>131</span> mmHg</dd></div>
+          <div><dt>Diastolic</dt><dd>84 mmHg</dd></div>
+        </dl>
+        <div class="s-sim-macs">
+          <div>
+            <p class="s-sim-label">Stored signature</p>
+            <code class="s-hex" data-aura-sim-stored>aac3cd03 0dab6cf2 746c6c3a 969c5736 8887f929 ae29b762 17a646f3 1a4e315b</code>
+          </div>
+          <div>
+            <p class="s-sim-label">Recomputed now</p>
+            <code class="s-hex" data-aura-sim-computed data-ok="aac3cd03 0dab6cf2 746c6c3a 969c5736 8887f929 ae29b762 17a646f3 1a4e315b" data-bad="c44c4a1b accc3ed6 caee276f 0aee9a1b 3e595908 85b82fb0 b7654962 63358626">aac3cd03 0dab6cf2 746c6c3a 969c5736 8887f929 ae29b762 17a646f3 1a4e315b</code>
+          </div>
+        </div>
+        <div class="s-sim-status" role="status" aria-live="polite" data-aura-sim-status>
+          <svg class="s-sim-trace" viewBox="0 0 120 24" fill="none" aria-hidden="true" focusable="false"><path class="s-sim-trace-ok" d="M0 14h46l4-6 5 12 5-16 4 10h56"/><path class="s-sim-trace-bad" d="M0 14h120"/></svg>
+          <p><strong data-aura-sim-title>Signatures match.</strong> <span data-aura-sim-text>The record is verified and disclosed.</span></p>
+        </div>
+        <div class="s-sim-controls" data-aura-sim-controls hidden>
+          <button type="button" class="s-btn s-btn-line" data-aura-sim-tamper>Alter the stored value</button>
+          <button type="button" class="s-btn s-btn-quiet" data-aura-sim-reset disabled>Reset</button>
+        </div>
+        <p class="s-sim-note">Both signatures are real HMAC-SHA256 values of this fictional record, computed in advance with a demonstration key that AURA never uses and hardcoded into this page. AURA’s own keys never leave the server.</p>
       </div>
-      <a class="btn btn-outline" href="{{ url_for('public.about') }}">About the project</a>
-    </div></div>
+
+      <p class="x-fine">A signature alone cannot detect replayed, deleted or rolled-back records; AURA reconciles against its authenticated audit chain and checkpoints for that. A host administrator who controls the keys, database and checkpoints together remains outside this boundary. No system is unhackable, and AURA does not claim to be.</p>
+    </div>
+    <div class="x-inline-figures">
+      <figure class="x-inline">{{ shot("sentinel", "AURA Sentinel after verifying a doctor’s records, with counts per record type", 1600, 1000, "92vw") }}{{ shot_caption("Screenshot · AURA Sentinel · fictional records") }}</figure>
+    </div>
+  </section>
+
+  {# ---------------------------------------------------------------- 05 Intelligence #}
+  {% if intelligence_available %}{{ intelligence.chapter("05") }}{% endif %}
+</div>
+
+{# ---------------------------------------------------------------- Begin #}
+<section class="x-close" id="begin" aria-labelledby="close-title">
+  <div class="x-close-art" aria-hidden="true">
+    <div class="x-ecg x-ecg-close" data-aura-pulse>{{ ecg_line(cls="is-close") }}</div>
+    {{ heart_still("x-close-heart", sizes="(min-width: 1024px) 340px, 52vw") }}
+  </div>
+  <div class="s-wrap x-close-inner">
+    <p class="x-chapter-no"><span class="x-mono">{{ "06" if intelligence_available else "05" }}</span> Begin</p>
+    <h2 id="close-title" class="x-display-close"><span class="x-mask"><span class="x-line" data-x-reveal>Begin with</span></span> <span class="x-mask"><span class="x-line" data-x-reveal><em class="s-serif">one</em> record.</span></span></h2>
+    <p class="x-body">Register as a doctor on this local installation, confirm your email and start with fictional patients.</p>
+    <div class="s-actions s-actions-center">
+      <a class="s-btn s-btn-primary" href="{{ url_for('auth.register') }}">Register as a doctor<svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a class="s-btn s-btn-line" href="{{ url_for('auth.login') }}">Sign in</a>
+    </div>
   </div>
 </section>
 {% endblock %}

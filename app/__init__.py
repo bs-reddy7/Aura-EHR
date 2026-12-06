@@ -25,6 +25,7 @@ from .services.integrity import DOMAIN_FLASK_SECRET, derive
 from .services.transactions import IntegrityLockdown, audited_write, refresh_if_changed
 from .services.verification import OBJECT, IntegrityRuntime, verify_installation
 from .services.writer import WriterLock
+from .static_versioning import register_static_versioning
 
 __version__ = "0.2.0-m2"
 
@@ -142,6 +143,7 @@ def create_app(env: str | None = None, overrides: dict[str, Any] | None = None, 
     register_access_guard(app)
     register_session_cookie_handling(app)
     register_security_headers(app)
+    register_static_versioning(app)
     register_error_handlers(app)
 
     @app.context_processor
@@ -152,6 +154,9 @@ def create_app(env: str | None = None, overrides: dict[str, Any] | None = None, 
             "dev_preview_enabled": app.config["DEV_PREVIEW_ENABLED"],
             "current_doctor": g.get("user"),
             "integrity_lockdown": rt.lockdown_reason is not None,
+            # Intelligence links and marketing copy render only when the subsystem is part
+            # of this build, so the AI-free assessment release drops them automatically.
+            "intelligence_available": "intelligence" in app.blueprints,
         }
 
     return app

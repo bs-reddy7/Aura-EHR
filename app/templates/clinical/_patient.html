@@ -1,0 +1,53 @@
+{#- Shared patient context: identity header, primary actions and patient-level tabs.
+    `patient` is always the verified copy passed by the view. Import `with context`
+    (the tabs read `intelligence_available`). -#}
+{% from "components/ui.html" import icon, pill, initials %}
+
+{% set ENTRY_ICONS = {"vital": "heartbeat", "medication": "pill", "allergy": "alert-triangle", "problem": "stethoscope",
+                      "encounter": "calendar-event", "note": "notes"} %}
+
+{% macro patient_header(patient, active="overview") -%}
+<div class="aura-patient-head">
+  <div class="aura-patient-id">
+    {{ initials(patient.full_name) }}
+    <div class="min-w-0">
+      <div class="aura-eyebrow">Patient record</div>
+      <h1>{{ patient.full_name }}</h1>
+      <div class="aura-patient-meta">
+        <span>{{ icon("calendar") }}Born {{ patient.date_of_birth }}</span>
+        <span>{{ icon("fingerprint") }}ID {{ patient.public_id[:8] }}</span>
+        {% if patient.provenance != 'user' %}<span>{{ pill("Synthetic demonstration record", "neutral") }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="aura-patient-actions">
+    <div class="dropdown">
+      <button type="button" class="btn btn-primary" data-bs-toggle="dropdown" aria-expanded="false">{{ icon("plus") }}Add record{{ icon("chevron-down", "aura-icon-sm") }}</button>
+      <div class="dropdown-menu dropdown-menu-end">
+        <a class="dropdown-item" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='vitals') }}">{{ icon("heartbeat") }} Vital signs</a>
+        <a class="dropdown-item" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='medications') }}">{{ icon("pill") }} Medication</a>
+        <a class="dropdown-item" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='allergies') }}">{{ icon("alert-triangle") }} Allergy</a>
+        <a class="dropdown-item" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='conditions') }}">{{ icon("stethoscope") }} Medical condition</a>
+        <a class="dropdown-item" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='encounters') }}">{{ icon("calendar-event") }} Encounter</a>
+        <a class="dropdown-item" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='notes') }}">{{ icon("notes") }} Clinical note</a>
+        <div class="dropdown-divider"></div>
+        <a class="dropdown-item" href="{{ url_for('clinical.image_upload', patient_id=patient.public_id) }}">{{ icon("photo") }} Medical image</a>
+      </div>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('clinical.patient_edit', patient_id=patient.public_id) }}">{{ icon("pencil") }}Edit patient</a>
+    <a class="btn btn-danger-ghost" href="{{ url_for('clinical.patient_delete_confirmation', patient_id=patient.public_id) }}">{{ icon("trash") }}Delete</a>
+  </div>
+</div>
+<nav class="aura-patient-tabs" aria-label="Patient record">
+  <div class="nav aura-tabs">
+    {% set tabs = [("overview", "Overview", "layout-dashboard", url_for("clinical.patient_detail", patient_id=patient.public_id), {}),
+                   ("timeline", "Timeline", "history", url_for("clinical.patient_timeline", patient_id=patient.public_id), {"data-aura-timeline-link": ""}),
+                   ("vitals", "Vital trends", "chart-line", url_for("clinical.patient_vitals", patient_id=patient.public_id), {"data-aura-vitals-link": ""})] %}
+    {% if intelligence_available %}{% set tabs = tabs + [("intelligence", "Intelligence", "sparkles", url_for("intelligence.workspace", patient_id=patient.public_id), {"data-aura-intelligence-link": ""})] %}{% endif %}
+    {% set tabs = tabs + [("history", "Version history", "file-certificate", url_for("clinical.patient_history", patient_id=patient.public_id), {})] %}
+    {% for key, label, ic, href, attrs in tabs %}
+    <a class="nav-link" href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}{% for k, v in attrs.items() %} {{ k }}{% endfor %}>{{ icon(ic) }}{{ label }}</a>
+    {% endfor %}
+  </div>
+</nav>
+{%- endmacro %}

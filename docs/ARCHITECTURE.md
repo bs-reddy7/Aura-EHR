@@ -12,7 +12,7 @@ Browser ──HTTP (127.0.0.1)──► Waitress (1 process, 8 threads) ──�
               · auth_state · accounts · mail · integrity (canonical + HMAC) · access (owner-scoped reads)
               · records (signed clinical writes + verification) · entry_types (typed registry) · demo_seed
               · images (sanitize + private storage) · sentinel (doctor-scoped activity)
-              · ai/ (gateway, providers, openai_provider, eligibility, schemas, budget, drafts)
+              · ai/ (gateway, providers, openai_compat, openai_provider, groq_provider, eligibility, schemas, budget, drafts)
               · quality (deterministic completeness) · clinical_views (timeline, trends) · dashboard
   after_request: session cookie · security headers + CSP
 Storage: SQLite (AURA_DB_PATH) · AURA_KEY_DIR (4 keys) · AURA_CHECKPOINT_DIR (checkpoints, locks,
@@ -36,7 +36,8 @@ app/
                            verification · transactions · installation · accounts · mail
   public/ auth/ account/ clinical/ dev_preview/ intelligence/ sentinel/   blueprints
   templates/               layouts/ (base, public, app, workspace) · components/ui.html · per-blueprint pages
-  static/                  css/aura.css · js/ · vendor/ (pinned, SHA-256 manifest)
+  static/                  css/aura.css (app) · css/site.css + js/site.js + js/heart-stage.js (public site; built from frontend/heart/) · img/product/ (screenshots of fictional data) · js/ · vendor/ (pinned, SHA-256 manifest)
+  static_versioning.py     url_for('static') appends ?v=<SHA-256 prefix> (cache busting; HTML is no-store, static files cached 1 h); web fonts excluded
 tests/                     conftest.py (fixtures + helpers) · test_*.py
 docs/                      specifications
 ```
@@ -142,7 +143,7 @@ The view modules never query the database, so only verified data reaches them. N
 
 ## AURA Intelligence (M5; presentation release only)
 
-See `docs/AI.md` for the full design. Request flow: `app/intelligence` route (CSRF on every POST) → `services/ai/gateway.run()` → `prepare()` (writer-lock snapshot, owner-scoped SQL, `verify_patient` / `verify_entry`, missing-record detection via `rt.record_links`, eligibility per record for external providers) → `build_payload()` → budget reservation (external) → `provider.generate()` → `schemas.validate()` + alias check → `AI_REQUEST` audit event → escaped rendering. Drafts: `services/ai/drafts.py` (signed `ai_draft` versions; approval calls `records.insert_entry_in_tx`, the same function `create_entry` uses, inside one audited transaction). Startup / `verify` reconciliation and Sentinel also verify drafts. The provider object is built per request from server configuration; the OpenAI client is constructed with a fixed `base_url`.
+See `docs/AI.md` for the full design. Request flow: `app/intelligence` route (CSRF on every POST) → `services/ai/gateway.run()` → `prepare()` (writer-lock snapshot, owner-scoped SQL, `verify_patient` / `verify_entry`, missing-record detection via `rt.record_links`, eligibility per record for external providers) → `build_payload()` → budget reservation (external) → `provider.generate()` → `schemas.validate()` + alias check → `AI_REQUEST` audit event → escaped rendering. Drafts: `services/ai/drafts.py` (signed `ai_draft` versions; approval calls `records.insert_entry_in_tx`, the same function `create_entry` uses, inside one audited transaction). Startup / `verify` reconciliation and Sentinel also verify drafts. The provider object is built per request from server configuration; the OpenAI and Groq clients (same SDK, shared `openai_compat.py`) are constructed with fixed `base_url`s.
 
 ## Deployment
 

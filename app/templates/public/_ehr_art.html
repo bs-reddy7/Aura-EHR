@@ -1,0 +1,130 @@
+{#- Illustrations for the About EHR page. All decorative (aria-hidden): the text carries the
+    information. Each one's CSS default is its finished composition; site.js only adds the
+    one-time "draw in" when it enters the viewport and the hover links to the text.
+    No inline styles (CSP): per-item geometry lives in site.css. -#}
+
+{% set sheets = [
+  ("Admission notes", "Demographics"),
+  ("Medication chart", "Medications"),
+  ("Allergy card", "Allergies"),
+  ("Observation chart", "Vital signs"),
+  ("Referral letter", "Clinical history"),
+  ("X-ray envelope", "Medical images"),
+] %}
+
+{#- Layered paper documents ⇄ one structured record (data-state="paper" | "digital"). -#}
+{% macro records(cls="") -%}
+<div class="e-docs {{ cls }}" data-e-docs data-state="digital" aria-hidden="true">
+  {%- for paper, field in sheets %}
+  <div class="e-sheet e-s{{ loop.index }}">
+    <div class="e-paper">
+      <p class="e-paper-title">{{ paper }}</p>
+      <svg class="e-scribble" viewBox="0 0 200 92" fill="none" focusable="false">
+        <path d="M4 10c14-3 26 3 40-1s22 2 34-1 24 3 38-2"/>
+        <path d="M4 28c18-4 30 3 52-1s26 3 44-1 30 2 46-2 26 3 46-1"/>
+        <path d="M4 46c12-3 22 2 36-1s30 3 50-1 18 2 30-1"/>
+        <path d="M4 64c20-4 34 3 54-1s28 2 48-1 22 3 36-1"/>
+        <path d="M4 82c10-3 20 2 32-1s16 2 26-1"/>
+      </svg>
+      {%- if loop.index in (1, 4) %}<span class="e-stamp"></span>{% endif %}
+    </div>
+    <div class="e-digital">
+      <span class="e-field-no">{{ "%02d" % loop.index }}</span>
+      <span class="e-field-name">{{ field }}</span>
+      <span class="e-field-bars"><i></i><i></i><i></i></span>
+      <svg class="e-field-tick" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
+    </div>
+  </div>
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+{#- Small line icons shared by the About pages (drawn on a 32 × 32 box centred on 0,0). -#}
+{% set glyphs = {
+  "person": "M0-10a6 6 0 1 1 0 .1M-12 13c1.5-7 6-10 12-10s10.5 3 12 10",
+  "capsule": "M-11 5 5-11a6.4 6.4 0 0 1 9 9L-2 14a6.4 6.4 0 0 1-9-9ZM-3-3l6 6",
+  "alert": "M0-13 13 11H-13ZM0-4v6M0 6v.5",
+  "pulse": "M-15 0h7l3-8 5 15 4-10 2 3h9",
+  "image": "M-13-10h26v20h-26ZM-13 6l8-7 6 5 4-3 8 7M5-4a2 2 0 1 0 .1 0",
+  "history": "M0-12a12 12 0 1 1-12 12M0-6V0l5 4M-12-6v6h6",
+  "grid": "M-12-12h10v10h-10ZM2-12h10v10H2ZM-12 2h10v10h-10ZM2 2h10v10H2Z",
+  "route": "M-12 10a3 3 0 1 0 .1 0M12-10a3 3 0 1 0 .1 0M-9 10h9a6 6 0 0 0 0-12h-4a6 6 0 0 1 0-12h7",
+  "key": "M-5-11a6 6 0 1 1 0 12 6 6 0 0 1 0-12ZM-1-1 11 11M6 6l3-3M9 9l3-3",
+  "flow": "M-13-12h8v8h-8ZM5 4h8v8H5ZM-9-4v8a3 3 0 0 0 3 3H5M5-8h8M5-12h8",
+  "lock": "M-9-2h18v14h-18ZM-5-2v-5a5 5 0 0 1 10 0v5M0 4v3",
+  "shield": "M0-13 11-8v7c0 7-5 11-11 14-6-3-11-7-11-14v-7ZM-5 0l4 4 7-8",
+  "list": "M-12-9h3M-4-9h16M-12 0h3M-4 0h16M-12 9h3M-4 9h16",
+  "eye": "M-14 0c4-7 9-10 14-10s10 3 14 10c-4 7-9 10-14 10s-10-3-14-10ZM0-4a4 4 0 1 1 0 8 4 4 0 0 1 0-8",
+  "home": "M-12 0 0-11 12 0M-9-2v12h18V-2M-3 10V3h6v7",
+  "chip": "M-8-8h16v16h-16ZM-4-12v4M4-12v4M-4 8v4M4 8v4M-12-4h4M-12 4h4M8-4h4M8 4h4",
+  "spark": "M0-12 3-3 12 0 3 3 0 12-3 3-12 0-3-3Z",
+} %}
+{% macro glyph(name, cls="e-glyph") -%}
+<svg class="{{ cls }}" viewBox="-16 -16 32 32" fill="none" aria-hidden="true" focusable="false"><path d="{{ glyphs[name] }}"/></svg>
+{%- endmacro %}
+
+{#- Connected record: the patient at the centre, six kinds of information around it. -#}
+{% set nodes = [
+  ("demographics", "Demographics", 300, 92, "middle", 0, -58, "person"),
+  ("medications", "Medications", 482, 196, "start", 58, 7, "capsule"),
+  ("allergies", "Allergies", 482, 404, "start", 58, 7, "alert"),
+  ("vitals", "Vital measurements", 300, 508, "middle", 0, 76, "pulse"),
+  ("images", "Medical images", 118, 404, "end", -58, 7, "image"),
+  ("history", "Clinical history", 118, 196, "end", -58, 7, "history"),
+] %}
+{% macro network(cls="") -%}
+<svg class="e-net {{ cls }}" data-e-net data-draw viewBox="-100 0 800 600" fill="none" aria-hidden="true" focusable="false">
+  <circle class="e-net-orbit" cx="300" cy="300" r="208"/>
+  <path class="e-net-link" d="M482 250V350" pathLength="1"/>
+  <path class="e-net-link" d="M118 250V350" pathLength="1"/>
+  {%- for key, label, x, y, anchor, dx, dy, glyph_name in nodes %}
+  <path class="e-net-spoke e-k{{ loop.index }}" data-node="{{ key }}" d="M{{ 300 + (x - 300) * 0.3 }} {{ 300 + (y - 300) * 0.3 }}L{{ 300 + (x - 300) * 0.79 }} {{ 300 + (y - 300) * 0.79 }}" pathLength="1"/>
+  {%- endfor %}
+  {%- for key, label, x, y, anchor, dx, dy, glyph_name in nodes %}
+  <g class="e-net-node e-k{{ loop.index }}" data-node="{{ key }}" transform="translate({{ x }} {{ y }})">
+    <circle class="e-net-ring" r="54"/>
+    <circle r="44"/>
+    <path class="e-net-glyph" d="{{ glyphs[glyph_name] }}"/>
+    <text x="{{ dx }}" y="{{ dy }}" text-anchor="{{ anchor }}">{{ label }}</text>
+  </g>
+  {%- endfor %}
+  <g class="e-net-core" transform="translate(300 300)">
+    <circle class="e-net-halo" r="86"/>
+    <circle r="62"/>
+    <path class="e-net-beat" d="M-38 4h16l5-10 8 22 7-26 6 14h34"/>
+    <text y="40" text-anchor="middle">Patient</text>
+  </g>
+</svg>
+{%- endmacro %}
+
+{#- Trust: four rings (privacy, access control, integrity, audit trail) around one record. -#}
+{% set rings = [
+  ("privacy", 250, "Privacy · only the care team"),
+  ("access", 208, "Access control · deny by default"),
+  ("integrity", 166, "Integrity · no silent changes"),
+  ("audit", 124, "Audit trail · every change recorded"),
+] %}
+{% macro trust(cls="") -%}
+<svg class="e-trust {{ cls }}" data-e-trust data-draw viewBox="0 0 600 600" fill="none" aria-hidden="true" focusable="false">
+  <defs>
+    {%- for key, r, label in rings %}
+    <path id="e-ring-path-{{ key }}" d="M300 {{ 300 - r - 11 }}a{{ r + 11 }} {{ r + 11 }} 0 1 1-.01 0"/>
+    {%- endfor %}
+  </defs>
+  {%- for key, r, label in rings %}
+  <g class="e-ring-g e-r{{ loop.index }}" data-ring="{{ key }}">
+    <circle class="e-ring" cx="300" cy="300" r="{{ r }}" pathLength="1"/>
+    <text class="e-ring-label"><textPath href="#e-ring-path-{{ key }}" startOffset="{{ 2 + loop.index0 * 2 }}%">{{ label }}</textPath></text>
+  </g>
+  {%- endfor %}
+  <g class="e-card">
+    <rect x="226" y="238" width="148" height="124" rx="12"/>
+    <text class="e-card-kicker" x="242" y="264">Clinical note · v3</text>
+    <path class="e-card-line" d="M242 286h116M242 304h92M242 322h104M242 340h64"/>
+  </g>
+  <g class="e-seal" transform="translate(366 354)">
+    <circle r="24"/>
+    <path class="e-seal-tick" d="M-9 1l6 6 12-13" pathLength="1"/>
+  </g>
+</svg>
+{%- endmacro %}

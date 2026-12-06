@@ -1,78 +1,106 @@
 {% extends 'layouts/workspace.html' %}
-{% from "components/ui.html" import page_header, alert, empty_state, pill, icon %}
+{% from "components/ui.html" import icon, alert, empty_state, pill %}
+{% from "clinical/_patient.html" import patient_header, ENTRY_ICONS with context %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, None)] %}
 {% block title %}{{ patient.full_name }}{% endblock %}{% block page_title %}Patient{% endblock %}
 {% block content %}
-{% call page_header(patient.full_name, "Date of birth: " ~ patient.date_of_birth, eyebrow="Patient record") %}
-  <a class="btn btn-primary" href="{{ url_for('intelligence.workspace', patient_id=patient.public_id) }}" data-aura-intelligence-link>AURA Intelligence</a>
-  <a class="btn btn-outline" href="{{ url_for('clinical.patient_timeline', patient_id=patient.public_id) }}" data-aura-timeline-link>Timeline</a>
-  <a class="btn btn-outline" href="{{ url_for('clinical.patient_vitals', patient_id=patient.public_id) }}" data-aura-vitals-link>Vital trends</a>
-  <a class="btn btn-outline" href="{{ url_for('clinical.patient_edit', patient_id=patient.public_id) }}">Edit</a>
-  <a class="btn btn-outline" href="{{ url_for('clinical.patient_history', patient_id=patient.public_id) }}">History</a>
-  <a class="btn btn-outline" href="{{ url_for('clinical.patient_delete_confirmation', patient_id=patient.public_id) }}">Delete patient</a>
-{% endcall %}
-{% if patient.provenance != 'user' %}<p>{{ pill("Synthetic demonstration record", "neutral") }}</p>{% endif %}
+{{ patient_header(patient, "overview") }}
+
 {% if withheld %}
 <div class="mb-3" data-aura-integrity-withheld="{{ withheld }}">
 {{ alert("danger", "Incomplete record: integrity verification failed",
    withheld ~ " clinical " ~ ("record was" if withheld == 1 else "records were") ~ " withheld because their authenticity or patient association could not be verified, or because authenticated entries are missing. Do not rely on this record as complete. The incident has been recorded for the operator.") }}
 </div>
 {% endif %}
-<div class="d-grid gap-3">
+
+{% set ns = namespace(vitals=[]) %}{% for spec, entries in sections %}{% if spec.key == "vital" %}{% set ns.vitals = entries %}{% endif %}{% endfor %}
+{% set vitals = ns.vitals %}
+<div class="aura-summary">
+  <section class="card" aria-labelledby="latest-vitals-title">
+    <header class="card-header d-flex justify-content-between align-items-center">
+      <div><h2 class="card-title" id="latest-vitals-title">Latest vital signs</h2>
+        <p class="card-subtitle mb-0">{% if vitals %}Measured on {{ vitals[0].effective_date }} · recorded values, no interpretation{% else %}No measurements recorded yet{% endif %}</p></div>
+      {% if vitals %}<a class="btn btn-ghost btn-sm" href="{{ url_for('clinical.patient_vitals', patient_id=patient.public_id) }}">{{ icon("chart-line") }}Trends</a>{% endif %}
+    </header>
+    {% if vitals %}
+    <div class="aura-vitals-strip">
+      {% for label, value in vitals[0].rows if label != vitals[0].spec.date_label %}
+      <div class="aura-vital"><div class="aura-vital-label">{{ label }}</div><div class="aura-vital-value{% if value == '—' %} is-empty{% endif %}">{{ value }}</div></div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card-body"><a class="btn btn-outline btn-sm" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='vitals') }}">{{ icon("plus") }}Record vital signs</a></div>
+    {% endif %}
+  </section>
+  <section class="card" aria-labelledby="record-index-title">
+    <header class="card-header"><h2 class="card-title" id="record-index-title">In this record</h2></header>
+    <nav class="aura-jump" aria-labelledby="record-index-title">
+      {% for spec, entries in sections %}<a href="#section-{{ spec.slug }}"><span>{{ spec.label }}</span><span class="aura-count">{{ entries | length }}</span></a>{% endfor %}
+      <a href="#section-images"><span>Medical images</span><span class="aura-count">{{ images | length }}</span></a>
+      <a href="{{ url_for('clinical.patient_timeline', patient_id=patient.public_id) }}"><span>Full timeline</span>{{ icon("chevron-right", "aura-icon-sm") }}</a>
+    </nav>
+  </section>
+</div>
+
+<div class="aura-sections">
 {% for spec, entries in sections %}
-<section class="card" id="section-{{ spec.slug }}" data-aura-entry-section="{{ spec.key }}">
-  <header class="card-header d-flex justify-content-between align-items-center">
-    <h2 class="card-title">{{ spec.label }}</h2>
-    <a class="btn btn-sm btn-primary" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type=spec.slug) }}">Add {{ spec.singular }}</a>
+<section class="card aura-section-card{% if spec.key in ('vital', 'encounter') %} is-wide{% endif %}" id="section-{{ spec.slug }}" data-aura-entry-section="{{ spec.key }}" aria-labelledby="title-{{ spec.slug }}">
+  <header class="card-header">
+    <h2 class="card-title" id="title-{{ spec.slug }}">{{ icon(ENTRY_ICONS.get(spec.key, "file-text")) }}{{ spec.label }} <span class="aura-count">{{ entries | length }}</span></h2>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type=spec.slug) }}">{{ icon("plus") }}Add {{ spec.singular }}</a>
   </header>
   {% if entries %}
   <div class="table-responsive">
     <table class="aura-table">
-      <thead><tr><th scope="col">{{ spec.date_label }}</th><th scope="col">Entry</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ spec.date_label }}</th><th scope="col">Entry</th><th scope="col" class="text-end">Actions</th></tr></thead>
       <tbody>
       {% for entry in entries %}
         <tr data-aura-entry="{{ entry.public_id }}">
-          <td>{{ entry.effective_date }}</td>
-          <td><a href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ entry.title }}</a>
-            {% if spec.key == 'allergy' %} {{ pill(entry.display.severity, "warning" if entry.fields.severity in ('severe', 'life_threatening') else "neutral") }}{% if not entry.fields.allergy_active %} {{ pill("Inactive", "neutral") }}{% endif %}{% endif %}
-            {% if spec.key == 'medication' %} {{ pill(entry.display.medication_status, "accent" if entry.fields.medication_status == 'active' else "neutral") }}{% endif %}
-            {% if spec.key == 'problem' %} {{ pill(entry.display.condition_status, "neutral") }}{% endif %}
-          </td>
-          <td class="text-end"><a href="{{ url_for('clinical.entry_edit', patient_id=patient.public_id, entry_id=entry.public_id) }}">Edit</a></td>
+          <td class="num">{{ entry.effective_date }}</td>
+          <td><div class="aura-entry-title"><a href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ entry.title }}</a>
+            {% if spec.key == 'allergy' %}{{ pill(entry.display.severity, "warning" if entry.fields.severity in ('severe', 'life_threatening') else "neutral") }}{% if not entry.fields.allergy_active %} {{ pill("Inactive", "neutral") }}{% endif %}{% endif %}
+            {% if spec.key == 'medication' %}{{ pill(entry.display.medication_status, "accent" if entry.fields.medication_status == 'active' else "neutral") }}{% endif %}
+            {% if spec.key == 'problem' %}{{ pill(entry.display.condition_status, "neutral") }}{% endif %}
+            {% if entry.provenance == 'ai-assisted' %}{{ pill("AI-assisted, approved", "warning") }}{% endif %}
+          </div></td>
+          <td><div class="aura-row-actions">
+            <a class="btn btn-ghost" href="{{ url_for('clinical.entry_edit', patient_id=patient.public_id, entry_id=entry.public_id) }}" aria-label="Edit {{ spec.singular }}: {{ entry.title }}" title="Edit">{{ icon("pencil") }}</a>
+            <a class="btn btn-danger-ghost" href="{{ url_for('clinical.entry_delete_confirmation', patient_id=patient.public_id, entry_id=entry.public_id) }}" aria-label="Delete {{ spec.singular }}: {{ entry.title }}" title="Delete">{{ icon("trash") }}</a>
+          </div></td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
-  {% if withheld %}
+  {% elif withheld %}
   <div class="card-body">{{ empty_state("alert-triangle", "No verified " ~ spec.label | lower, "Entries withheld by integrity verification may belong to this section. Do not assume there are none.") }}</div>
   {% else %}
-  <div class="card-body">{{ empty_state("file-text", "No " ~ spec.label | lower ~ " recorded", "Add the first " ~ spec.singular ~ " for this patient.") }}</div>
-  {% endif %}
+  <div class="card-body">{{ empty_state(ENTRY_ICONS.get(spec.key, "file-text"), "No " ~ spec.label | lower ~ " recorded", "Add the first " ~ spec.singular ~ " for this patient.") }}</div>
   {% endif %}
 </section>
 {% endfor %}
-<section class="card" id="section-images" data-aura-image-section>
-  <header class="card-header d-flex justify-content-between align-items-center">
-    <h2 class="card-title">Medical images</h2>
-    <a class="btn btn-sm btn-primary" href="{{ url_for('clinical.image_upload', patient_id=patient.public_id) }}">Upload image</a>
+
+<section class="card aura-section-card is-wide" id="section-images" data-aura-image-section aria-labelledby="title-images">
+  <header class="card-header">
+    <h2 class="card-title" id="title-images">{{ icon("photo") }}Medical images <span class="aura-count">{{ images | length }}</span></h2>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('clinical.image_upload', patient_id=patient.public_id) }}">{{ icon("upload") }}Upload image</a>
   </header>
   <div class="card-body">
   {% if images %}
-    <div class="row g-3">
+    <div class="aura-gallery">
     {% for image in images %}
-      <div class="col-sm-6 col-lg-4" data-aura-image-item="{{ image.public_id }}">
+      <div class="aura-gallery-item" data-aura-image-item="{{ image.public_id }}">
         <a href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">
-          <img class="img-fluid img-thumbnail" loading="lazy" src="{{ url_for('clinical.image_file', patient_id=patient.public_id, image_id=image.public_id) }}" alt="{{ image.caption or 'Medical image' }}" width="{{ image.width }}" height="{{ image.height }}">
+          <div class="aura-gallery-thumb"><img loading="lazy" src="{{ url_for('clinical.image_file', patient_id=patient.public_id, image_id=image.public_id) }}" alt="{{ image.caption or 'Medical image' }}" width="{{ image.width }}" height="{{ image.height }}"></div>
+          <div class="aura-gallery-cap">{{ image.caption or "No caption" }}</div>
         </a>
-        <p class="small mt-2 mb-0">{{ image.caption or "No caption" }}</p>
       </div>
     {% endfor %}
     </div>
   {% elif withheld %}
     {{ empty_state("alert-triangle", "No verified images", "Images withheld by integrity verification may belong to this section. Do not assume there are none.") }}
   {% else %}
-    {{ empty_state("photo", "No images uploaded", "Upload a JPEG or PNG image for this patient.") }}
+    {{ empty_state("photo", "No images uploaded", "Upload a JPEG or PNG image for this patient.", "Upload image", url_for('clinical.image_upload', patient_id=patient.public_id)) }}
   {% endif %}
   </div>
 </section>

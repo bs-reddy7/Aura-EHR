@@ -3,6 +3,7 @@
 {% from "clinical/_entry_macros.html" import multiline %}
 {% from "intelligence/_macros.html" import provider_banner, citation_note, source_links, context_status %}
 {% set heading = "Patient briefing" if result.task == 'briefing' else "Record question" %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Intelligence", url_for("intelligence.workspace", patient_id=patient.public_id)), (heading, None)] %}
 {% block title %}{{ heading }}{% endblock %}{% block page_title %}{{ heading }}{% endblock %}
 {% block content %}
 {% call page_header(heading, patient.full_name, eyebrow="AURA Intelligence") %}

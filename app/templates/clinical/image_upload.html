@@ -1,22 +1,43 @@
 {% extends 'layouts/workspace.html' %}
-{% from "components/ui.html" import page_header, field %}
+{% from "components/ui.html" import icon, page_header, field, field_error, alert %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Upload image", None)] %}
 {% block title %}Upload image{% endblock %}{% block page_title %}Upload image{% endblock %}
 {% block content %}
-{{ page_header("Upload image", patient.full_name ~ " · born " ~ patient.date_of_birth, eyebrow="Medical images") }}
-<section class="card"><div class="card-body">
-  <form method="post" enctype="multipart/form-data" novalidate data-aura-image-upload>
-    {{ form.hidden_tag() }}
-    <div class="aura-field">
-      {{ form.image.label(class_="form-label") }}
-      {{ form.image(class_="form-control" ~ (" is-invalid" if form.image.errors else ""), accept="image/jpeg,image/png", **({"aria-describedby": "image-error"} if form.image.errors else {"aria-describedby": "image-help"})) }}
-      <div class="form-hint" id="image-help">JPEG or PNG only. The image is checked, re-encoded and stripped of metadata (including EXIF location data) before it is stored.</div>
-      {% if form.image.errors %}<div class="invalid-feedback d-block" id="image-error">{{ form.image.errors | join(" ") }}</div>{% endif %}
-    </div>
-    {{ field(form.caption, help="Optional, up to " ~ max_caption ~ " characters.", extra={"maxlength": max_caption}) }}
-    <div class="d-flex gap-2 mt-3">
-      <button type="submit" class="btn btn-primary">Upload image</button>
-      <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Cancel</a>
-    </div>
-  </form>
-</div></section>
+{{ page_header("Upload medical image", patient.full_name ~ " · born " ~ patient.date_of_birth, eyebrow="Medical images") }}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="card aura-form-card"><div class="card-body">
+      {% if form.errors %}<div class="mb-3">{{ alert("danger", "The image was not uploaded", "Check the highlighted field.") }}</div>{% endif %}
+      <form method="post" enctype="multipart/form-data" novalidate data-aura-image-upload>
+        {{ form.hidden_tag() }}
+        <p class="aura-req-note"><span class="aura-req" aria-hidden="true">*</span> Required field</p>
+        <div class="aura-field">
+          <label class="form-label" for="{{ form.image.id }}">{{ form.image.label.text }}<span class="aura-req" aria-hidden="true">*</span></label>
+          <div class="aura-dropzone">
+            {{ form.image(class_="form-control" ~ (" is-invalid" if form.image.errors else ""), accept="image/jpeg,image/png", required=True,
+                          **{"data-aura-image-preview": "image-preview", "aria-describedby": "image-help" ~ (" image-error" if form.image.errors else "")}) }}
+            <img class="aura-preview" id="image-preview" alt="Preview of the selected image (not yet uploaded)">
+            <div class="form-hint mt-0" id="image-help">JPEG or PNG only, up to 5 MB. The image is checked, re-encoded and stripped of metadata (including EXIF location data) before it is stored privately. Use fictional or synthetic images only.</div>
+          </div>
+          {{ field_error(form.image) }}
+        </div>
+        <div class="mt-3">{{ field(form.caption, help="Optional, up to " ~ max_caption ~ " characters. Shown with the image and in the timeline.", extra={"maxlength": max_caption}) }}</div>
+        <div class="aura-form-actions">
+          <button type="submit" class="btn btn-primary">{{ icon("upload") }}Upload image</button>
+          <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Cancel</a>
+          <span class="aura-form-actions-note">{{ icon("lock", "aura-icon-sm") }} Stored outside the web root · signed manifest</span>
+        </div>
+      </form>
+    </div></section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card"><header class="card-header"><h2 class="card-title">How images are protected</h2></header>
+      <div class="card-body"><ul class="aura-list">
+        <li>{{ icon("photo") }}<span>Re-encoded server-side; only the image pixels are kept.</span></li>
+        <li>{{ icon("lock") }}<span>Stored privately and served only to you, after authorization.</span></li>
+        <li>{{ icon("shield-check") }}<span>Every view re-checks the signed manifest and the stored bytes (SHA-256).</span></li>
+      </ul></div>
+    </section>
+  </div>
+</div>
 {% endblock %}

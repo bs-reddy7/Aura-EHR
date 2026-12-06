@@ -1,0 +1,58 @@
+{#- AURA Intelligence marketing content, isolated so the AI-free assessment release can
+    delete this single file. Pages include it only when the `intelligence` blueprint is
+    registered (`intelligence_available`, set by app/public). -#}
+{% from "components/site.html" import shot, shot_caption, panel as site_panel %}
+
+{% set alt_text = "AURA Intelligence patient briefing produced by the offline demonstration provider, with source references to record versions" %}
+
+{% macro chapter(index) -%}
+<section class="x-ch x-intel" id="intelligence" data-x-chapter="intelligence" aria-labelledby="chapter-intelligence-title">
+  <div class="x-copy x-copy-left x-copy-low">
+    <p class="x-chapter-no"><span class="x-mono">{{ index }}</span> AURA Intelligence</p>
+    <h2 id="chapter-intelligence-title" class="x-h2"><span class="x-mask"><span class="x-line" data-x-reveal>Assistance that</span></span> <span class="x-mask"><span class="x-line" data-x-reveal><em class="s-serif">cites its sources.</em></span></span></h2>
+    <p class="x-body">Patient briefings, curated record questions and documentation drafts, built only from verified records and linked to the exact record versions they cite. Every output is untrusted until a physician reviews it; a draft becomes a clinical note only after explicit approval.</p>
+    <ul class="x-facts">
+      <li>Physician approval before a draft enters the record</li>
+      <li>No database, file, tool or network access for the model</li>
+      <li>External inference off by default; offline demo provider labelled “not AI”</li>
+    </ul>
+  </div>
+  <div class="x-inline-figures">
+    <figure class="x-inline">{{ shot("intelligence", alt_text, 1600, 1000, "92vw") }}{{ shot_caption("Screenshot · offline demonstration provider (not AI) · fictional records") }}</figure>
+  </div>
+</section>
+{%- endmacro %}
+
+{% macro panel() -%}
+{{ site_panel("intelligence", alt_text, 1600, 1000, "x-p-intelligence", label="Screenshot · demonstration provider, not AI · fictional data") }}
+{%- endmacro %}
+
+{#- About AURA: the module in the architecture diagram (decorative), its layer button,
+    its feature panel and the clauses that mention it. -#}
+{% macro arch_node() -%}
+<div class="a-node a-node-optional" data-arch="intelligence"><span class="a-node-t">Intelligence</span><span class="a-node-d">briefings · questions · drafts</span><span class="a-node-tag">optional module</span></div>
+{%- endmacro %}
+
+{% macro layer_button() -%}
+<li><button type="button" class="a-layer" data-arch-key="intelligence" aria-pressed="false"><span class="a-layer-t">Intelligence</span><span class="a-layer-d">Optional assistance built only from verified records; external inference off by default.</span></button></li>
+{%- endmacro %}
+
+{% macro feature_panel() -%}
+<li>
+  <a class="a-feature p-card" href="{{ url_for('public.home') }}#intelligence">
+    <figure class="a-feature-shot">{{ shot("intelligence", alt_text, 1600, 1000, "(min-width: 1024px) 26vw, 88vw") }}{{ shot_caption("Screenshot · demonstration provider, not AI · fictional data") }}</figure>
+    <span class="a-feature-k x-mono">Assistance · presentation feature</span>
+    <h3 class="a-feature-t">AURA Intelligence</h3>
+    <p class="a-feature-d">Provider-independent assistance built only from verified records, linked to the exact record versions it cites. Every output is untrusted until a physician reviews it.</p>
+    <ul class="a-feature-list">
+      <li>Patient briefings and curated record questions</li>
+      <li>Documentation drafts with source references</li>
+      <li>Physician approval before a draft enters the record</li>
+      <li>External inference off by default; removed from the assessment release</li>
+    </ul>
+    <span class="a-feature-go">See it in the story<svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </a>
+</li>
+{%- endmacro %}
+
+{% macro what_clause() %} and optional, physician-reviewed AI assistance{%- endmacro %}

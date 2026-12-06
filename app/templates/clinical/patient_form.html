@@ -1,6 +1,52 @@
 {% extends 'layouts/workspace.html' %}
-{% block title %}{{ 'Edit patient' if is_edit else 'New patient' }}{% endblock %}{% block page_title %}{{ 'Edit patient' if is_edit else 'New patient' }}{% endblock %}
-{% block content %}<h1>{{ 'Edit patient' if is_edit else 'New patient' }}</h1><form method="post">{{ form.hidden_tag() }}
-{{ form.full_name.label }} {{ form.full_name() }} {% for error in form.full_name.errors %}<p>{{ error }}</p>{% endfor %}
-{{ form.date_of_birth.label }} {{ form.date_of_birth(type='date') }} {% for error in form.date_of_birth.errors %}<p>{{ error }}</p>{% endfor %}
-<button type="submit">Save</button></form>{% endblock %}
+{% from "components/ui.html" import icon, page_header, field, alert %}
+{% set patient_id = request.view_args.get('patient_id') %}
+{% set heading = 'Edit patient' if is_edit else 'New patient' %}
+{% if is_edit %}
+  {% set crumbs = [("Patients", url_for("clinical.patients")), (form.full_name.object_data or "Patient", url_for("clinical.patient_detail", patient_id=patient_id)), ("Edit", None)] %}
+{% else %}
+  {% set crumbs = [("Patients", url_for("clinical.patients")), ("New patient", None)] %}
+{% endif %}
+{% block title %}{{ heading }}{% endblock %}{% block page_title %}{{ heading }}{% endblock %}
+{% block content %}
+{{ page_header(heading, "Update the patient’s identifying details. Every change is saved as a new signed version; earlier versions stay in the history." if is_edit else "Register a patient you treat. Use fictional data only — never real patient information.", eyebrow="Patient record") }}
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="card aura-form-card">
+      <div class="card-body">
+        {% if form.errors %}<div class="mb-3">{{ alert("danger", "Check the highlighted fields", "The patient was not saved.") }}</div>{% endif %}
+        <form method="post" novalidate data-aura-patient-form>
+          {{ form.hidden_tag() }}
+          <p class="aura-req-note"><span class="aura-req" aria-hidden="true">*</span> Required field</p>
+          <div class="aura-form-section">
+            <h2 class="aura-form-section-title">Identification</h2>
+            <p class="aura-form-section-desc">The minimum needed to identify the patient in your records.</p>
+            <div class="aura-form-grid cols-2">
+              {{ field(form.full_name, help="2–120 characters, as you would like it to appear in the record.", autocomplete="off", required=True, extra={"maxlength": 120, "spellcheck": "false"}, cls="span-all") }}
+              {{ field(form.date_of_birth, type="date", help="Native date input. Not in the future.", required=True) }}
+            </div>
+          </div>
+          <div class="aura-form-actions">
+            <button type="submit" class="btn btn-primary">{{ icon("check") }}{{ "Save changes" if is_edit else "Save patient" }}</button>
+            <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient_id) if is_edit else url_for('clinical.patients') }}">Cancel</a>
+            <span class="aura-form-actions-note">{{ icon("lock", "aura-icon-sm") }} Signed and audited on save</span>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">What happens on save</h2></header>
+      <div class="card-body">
+        <ul class="aura-list">
+          <li>{{ icon("lock") }}<span>The patient is bound to your account; no other doctor can open this record.</span></li>
+          <li>{{ icon("file-certificate") }}<span>The details are stored as a signed version. {{ "Your edit becomes a new version." if is_edit else "Later edits add versions instead of overwriting." }}</span></li>
+          <li>{{ icon("clipboard-list") }}<span>Vital signs, medications, allergies, conditions, encounters, notes and images are added from the patient record.</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

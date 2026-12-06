@@ -14,7 +14,7 @@ from ..security import passwords
 from ..security.ratelimit import RateLimited, limiter
 from ..security.redirects import safe_next
 from ..security.sessions import cookie_name, issue_cookie
-from ..services import accounts
+from ..services import accounts, demo_inbox
 from ..services.auth_state import AuthIntegrityError
 from ..services.transactions import report_integrity_failure
 from . import emails
@@ -129,6 +129,9 @@ def register():
                     emails.send_confirmation(result.email, result.user_full_name, result.raw_token)
                 elif result.status == "email_in_use":
                     emails.send_email_in_use_notice(result.email)
+                elif result.status == "username_in_use":
+                    # No email exists for this case; development-only inbox note for the operator.
+                    demo_inbox.record("username_in_use", result.email, emails.register_link(), None)
                 return redirect(url_for("auth.registered"))
     if request.method == "POST":
         form.password.data = form.confirm_password.data = ""
@@ -137,9 +140,14 @@ def register():
                            password_max=passwords.PASSWORD_MAX), status
 
 
+def _check_email(purpose: str):
+    return render_template("auth/check_email.html", purpose=purpose,
+                           demo_inbox_location=demo_inbox.display_location())
+
+
 @bp.get("/register/check-email")
 def registered():
-    return render_template("auth/check_email.html", purpose="registration")
+    return _check_email("registration")
 
 
 # ------------------------------------------------------------------ email confirmation
@@ -176,7 +184,7 @@ def resend_confirmation():
         result = accounts.resend_confirmation(form.email.data)
         if result.raw_token:
             emails.send_confirmation(result.email, result.full_name, result.raw_token)
-        return render_template("auth/check_email.html", purpose="resend")
+        return _check_email("resend")
     return render_template("auth/resend_confirmation.html", form=form)
 
 
@@ -190,7 +198,7 @@ def forgot_password():
         result = accounts.request_password_reset(form.email.data)
         if result.raw_token:
             emails.send_password_reset(result.email, result.full_name, result.raw_token)
-        return render_template("auth/check_email.html", purpose="reset")
+        return _check_email("reset")
     return render_template("auth/forgot_password.html", form=form)
 
 

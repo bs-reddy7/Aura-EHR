@@ -38,7 +38,15 @@ htmlcov/
 keys/
 checkpoints/
 mail_outbox/
+demo_inbox/
 recovery/
 *.eml
 *.jsonl
 .gstack/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Local agent tooling and browser-automation artifacts (never part of the project)
+.agents/
+.claude/skills/
+.playwright/

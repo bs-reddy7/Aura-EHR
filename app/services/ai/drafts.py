@@ -31,6 +31,7 @@ from ..records import (AI_ASSISTED_PROVENANCE, ENTRY, RecordIntegrityError, Stal
                        verify_entry)
 from ..transactions import audited_write, refresh_if_changed
 from ..verification import get_runtime
+from .providers import provider_label
 
 DRAFT = 'ai_draft'
 BODY_MAX = 8000
@@ -56,7 +57,8 @@ def _copy(draft, data: dict) -> SimpleNamespace:
     expired = data['status'] == 'pending' and clock.now_iso() >= data['expires_at']
     return SimpleNamespace(public_id=draft.public_id, current_version_no=draft.current_version_no,
                            status=data['status'], expired=expired, title=data['title'], body=data['body'],
-                           kind=data['kind'], provider=data['provider'], model=data['model'], demo=data['demo'],
+                           kind=data['kind'], provider=data['provider'], provider_label=provider_label(data['provider']),
+                           model=data['model'], demo=data['demo'],
                            sources=data['sources'], unsupported=data['unsupported'], expires_at=data['expires_at'],
                            approved_entry_public_id=data.get('approved_entry_public_id'),
                            patient_public_id=data['patient_public_id'])

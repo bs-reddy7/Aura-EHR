@@ -8,6 +8,9 @@ no handles to application services. The gateway validates everything they return
     OpenAIProvider official SDK, fixed endpoint, model allowlist, external. Lives in
                    openai_provider.py and is imported only when AI_PROVIDER=openai, so it can
                    be deleted for the security-assessment release (docs/AI.md).
+    GroqProvider   hosted open-weight models on GroqCloud through the same SDK and the same
+                   OpenAI-compatible base (openai_compat.py); external; imported only when
+                   AI_PROVIDER=groq (groq_provider.py).
     LocalProvider  interface placeholder for a future locally hosted model (not implemented).
 """
 from __future__ import annotations
@@ -32,7 +35,12 @@ SYSTEM_PROMPT = (
 
 
 class ProviderError(RuntimeError):
-    """The provider failed (timeout, transport, HTTP, refusal). Usage may be unknown."""
+    """The provider failed (timeout, transport, HTTP, refusal). Usage may be unknown.
+    ``rate_limited`` marks an HTTP 429 from the provider, reported to the user as such."""
+
+    def __init__(self, message: str = '', *, rate_limited: bool = False):
+        super().__init__(message)
+        self.rate_limited = rate_limited
 
 
 class ProviderUnavailable(RuntimeError):
@@ -55,12 +63,29 @@ class ProviderResponse:
     output_tokens: int | None = None
 
 
+# Hosted providers that receive data over the network. All of them pass the same privacy
+# gateway (eligibility, minimization, budget); the assessment configuration refuses them all.
+EXTERNAL_PROVIDERS = ('openai', 'groq')
+# Display names for the interface; hosted providers are never described as local.
+PROVIDER_LABELS = {'fake': 'AURA offline demonstration provider (deterministic, not AI)',
+                   'openai': 'OpenAI API (hosted, external)',
+                   'groq': 'GroqCloud (hosted, external)'}
+
+
+def provider_label(name: str) -> str:
+    return PROVIDER_LABELS.get(name, name)
+
+
 @dataclass
 class AIProvider:
     name: str = 'base'
     external: bool = False
     demo: bool = False
     model: str = ''
+
+    @property
+    def label(self) -> str:
+        return provider_label(self.name)
 
     def generate(self, request: ProviderRequest) -> ProviderResponse:  # pragma: no cover - interface
         raise NotImplementedError
@@ -198,10 +223,15 @@ def build_provider(config) -> AIProvider:
     choice = config.get('AI_PROVIDER', 'fake')
     if choice == 'fake':
         return FakeProvider()
-    if choice == 'openai':
+    if choice in EXTERNAL_PROVIDERS:
         if not config.get('AI_EXTERNAL_ENABLED'):
             raise ProviderUnavailable('External inference is disabled (AI_EXTERNAL_ENABLED is off).')
-        from .openai_provider import OpenAIProvider   # isolated; removed in the assessment release
-        return OpenAIProvider(config.get('OPENAI_API_KEY') or '', config.get('AI_OPENAI_MODEL', ''),
-                              timeout=float(config['AI_TIMEOUT_SECONDS']), max_retries=int(config['AI_MAX_RETRIES']))
+        timeout = float(config['AI_TIMEOUT_SECONDS'])
+        # Isolated adapters, removed in the assessment release. Each receives only its own key.
+        if choice == 'openai':
+            from .openai_provider import OpenAIProvider
+            return OpenAIProvider(config.get('OPENAI_API_KEY') or '', config.get('AI_OPENAI_MODEL', ''),
+                                  timeout=timeout, max_retries=int(config['AI_MAX_RETRIES']))
+        from .groq_provider import GroqProvider
+        return GroqProvider(config.get('GROQ_API_KEY') or '', config.get('AI_GROQ_MODEL', ''), timeout=timeout)
     raise ProviderUnavailable('Unknown AI provider.')

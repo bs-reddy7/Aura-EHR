@@ -5,6 +5,14 @@
   var THEME_KEY = "aura-theme";
   var SIDEBAR_KEY = "aura-sidebar";
   var root = document.documentElement;
+  root.classList.add("aura-js"); /* lets CSS offer JS-only enhancements and no-JS fallbacks */
+  /* Public site: choose the cinematic layout before first paint (site.js removes the
+     class again if its motion libraries are unavailable). */
+  try {
+    if (window.matchMedia("(min-width: 1024px) and (prefers-reduced-motion: no-preference)").matches) {
+      root.classList.add("aura-cinema");
+    }
+  } catch (e) { /* matchMedia unavailable */ }
 
   function read(key) {
     try { return window.localStorage.getItem(key); } catch (e) { return null; }

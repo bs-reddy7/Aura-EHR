@@ -33,6 +33,7 @@ def key_only_dirs(tmp_path) -> dict[str, str]:
         "AURA_CHECKPOINT_DIR": str(checkpoint_dir),
         "AURA_DB_PATH": str(db_path),
         "AURA_MAIL_OUTBOX_DIR": str(tmp_path / "outbox"),
+        "AURA_DEMO_INBOX_DIR": str(tmp_path / "demo_inbox"),
         "AURA_UPLOAD_DIR": str(tmp_path / "uploads"),
     }
 

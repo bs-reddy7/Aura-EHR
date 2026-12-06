@@ -6,6 +6,8 @@
     python -m app.cli checkpoint-digest    print the latest checkpoint digest to retain OUTSIDE this machine
     python -m app.cli seed-demo --username U   add the fictional demo patients to a confirmed doctor's account
     python -m app.cli image-orphans [--quarantine]   list (or move aside) unreferenced image files
+    python -m app.cli open-link [--purpose P] [--no-browser]   development only: open the newest
+                                           confirmation/reset link from this installation's demo inbox
 """
 
 from __future__ import annotations
@@ -168,6 +170,43 @@ def cmd_image_orphans(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_open_link(args: argparse.Namespace) -> int:
+    """Development only. Opens the newest link from THIS installation's demo inbox folder. It does
+    not confirm or reset anything: the page it opens still needs its button (CSRF-protected POST)."""
+    try:
+        app = _app("verify", args.env, args.overrides)
+    except (ConfigurationError, KeyConfigurationError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    from .services import demo_inbox
+
+    if not demo_inbox.enabled(app.config):
+        print("ERROR: the demo inbox is available only with AURA_ENV=development and the outbox mail backend. "
+              "This terminal does not have the server's settings; run  .\\start-demo.ps1 -OpenLink  instead.",
+              file=sys.stderr)
+        return 2
+    with app.app_context():
+        folder = demo_inbox.folder(app.config)
+    found = demo_inbox.latest(folder, app.config["AURA_BASE_URL"], args.purpose)
+    if found is None:
+        print(f"No {args.purpose or 'confirmation or reset'} link for this installation in {folder}")
+        return 1
+    path, fields = found
+    print(f"{fields.get('purpose', '?')} for {fields.get('recipient', '?')}")
+    print(f"  created {fields.get('created', '?')}, expires {fields.get('expires', '?')}")
+    print(f"  file    {path}")
+    if args.no_browser:
+        print("Open the file and Ctrl+click the link.")
+        return 0
+    import webbrowser
+
+    if webbrowser.open(fields["link"]):
+        print("Opened in the default browser. Nothing changes until you press the button on that page.")
+        return 0
+    print("Could not start a browser. Open the file above and Ctrl+click the link.")
+    return 1
+
+
 def main(argv: list[str] | None = None, *, env: str | None = None, overrides: dict | None = None) -> int:
     _load_dotenv()
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="AURA operator CLI")
@@ -181,6 +220,9 @@ def main(argv: list[str] | None = None, *, env: str | None = None, overrides: di
     seed.add_argument("--username", required=True, help="username of an existing, confirmed doctor")
     orphans = sub.add_parser("image-orphans", help="List unreferenced image files (operator review)")
     orphans.add_argument("--quarantine", action="store_true", help="move them to <AURA_UPLOAD_DIR>/orphaned")
+    link = sub.add_parser("open-link", help="Development only: open the newest link from this installation's demo inbox")
+    link.add_argument("--purpose", choices=("confirmation", "reset"), help="only this kind of link")
+    link.add_argument("--no-browser", action="store_true", help="print where the file is instead of opening it")
     args = parser.parse_args(argv)
     args.env, args.overrides = env, overrides
     handlers = {
@@ -190,6 +232,7 @@ def main(argv: list[str] | None = None, *, env: str | None = None, overrides: di
         "checkpoint-digest": cmd_checkpoint_digest,
         "seed-demo": cmd_seed_demo,
         "image-orphans": cmd_image_orphans,
+        "open-link": cmd_open_link,
     }
     return handlers[args.command](args)
 

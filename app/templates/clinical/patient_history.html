@@ -1,3 +1,32 @@
 {% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, page_header, pill %}
+{% set patient_id = request.view_args.get('patient_id') %}
+{% set latest = history[0].data if history else {} %}
+{% set deleted = latest.get('is_deleted') %}
+{% set name = latest.get('full_name') or 'Patient' %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (name, None if deleted else url_for("clinical.patient_detail", patient_id=patient_id)), ("Version history", None)] %}
 {% block title %}Patient history{% endblock %}{% block page_title %}Patient history{% endblock %}
-{% block content %}<h1>Patient history</h1><ul>{% for item in history %}<li>Version {{ item.version_no }} — {{ item.created_at }} — {{ item.action }}: {{ item.data.full_name }}, {{ item.data.date_of_birth }}{% if item.data.is_deleted %} (deleted){% endif %}</li>{% endfor %}</ul>{% endblock %}
+{% block content %}
+{% call page_header("Version history", name ~ " · " ~ history | length ~ " authenticated version" ~ ("s" if history | length != 1 else ""), eyebrow="Patient record") %}
+  {% if not deleted %}<a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient_id) }}">{{ icon("arrow-left") }}Back to patient</a>
+  {% else %}<a class="btn btn-outline" href="{{ url_for('clinical.patients') }}">{{ icon("arrow-left") }}Patient directory</a>{% endif %}
+{% endcall %}
+{% if deleted %}<div class="aura-alert aura-alert-warning mb-3" role="status">{{ icon("alert-triangle") }}<div><div class="aura-alert-title">This patient was deleted</div><p>The record is no longer shown in your workspace. The signed history below is retained.</p></div></div>{% endif %}
+<section class="card">
+  <div class="card-body">
+    <ol class="aura-versions">
+    {% for item in history %}
+      <li class="{{ 'is-deleted' if item.data.is_deleted else '' }}" data-aura-version="{{ item.version_no }}">
+        <div class="aura-version-head">Version {{ item.version_no }} · {{ item.action }}{% if item.data.is_deleted %} {{ pill("deleted", "warning") }}{% endif %}
+          <span class="aura-version-time">{{ item.created_at }}</span></div>
+        <div class="aura-version-body"><dl class="aura-dl-rows">
+          <div><dt>Full name</dt><dd>{{ item.data.full_name }}</dd></div>
+          <div><dt>Date of birth</dt><dd>{{ item.data.date_of_birth }}</dd></div>
+        </dl></div>
+      </li>
+    {% endfor %}
+    </ol>
+    <p class="small text-muted mb-0">Every version is authenticated (HMAC-SHA256) and verified before it is shown. Versions are never edited or removed.</p>
+  </div>
+</section>
+{% endblock %}

@@ -1,5 +1,6 @@
 {% extends 'layouts/workspace.html' %}
 {% from "components/ui.html" import page_header, alert, pill %}
+{% set crumbs = [("Workspace", url_for("clinical.dashboard")), ("AURA Intelligence", None)] %}
 {% block title %}AURA Intelligence{% endblock %}{% block page_title %}AURA Intelligence{% endblock %}
 {% block content %}
 {{ page_header("AURA Intelligence", "Your documentation drafts. Open a patient to generate a briefing, ask about the record or create a draft.") }}

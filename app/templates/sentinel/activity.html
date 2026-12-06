@@ -1,6 +1,7 @@
 {% extends 'layouts/workspace.html' %}
 {% from "components/ui.html" import page_header, alert %}
 {% from "sentinel/_activity_table.html" import activity_table %}
+{% set crumbs = [("AURA Sentinel", url_for("sentinel.overview")), ("Security activity", None)] %}
 {% block title %}Security activity{% endblock %}{% block page_title %}Security activity{% endblock %}
 {% block content %}
 {% call page_header("Security activity", "Your own actions and system events about your account and records. Every event is checked against the authenticated audit chain.", eyebrow="AURA Sentinel") %}

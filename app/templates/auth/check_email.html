@@ -14,7 +14,18 @@
     {% else %}
       <p class="aura-auth-sub">If an unconfirmed account uses that address, we have sent a new confirmation link. Earlier links no longer work.</p>
     {% endif %}
+    {% if demo_inbox_location %}
+    <div class="alert alert-info text-start small mt-3 mb-0" data-aura-demo-inbox>
+      <strong>Local development:</strong> email is not sent. If a link was generated, it is saved as a text file in
+      <code>{{ demo_inbox_location }}</code> on the computer running AURA. Open the newest <code>.txt</code> file and
+      Ctrl+click the link, or run <code>.\start-demo.ps1 -OpenLink</code> in a second terminal.
+      The link still expires, works once, and needs the button on the page it opens.
+      No confirmation link is created when the username or email address already belongs to an account,
+      so use a new username and a new (fictional) email address for each doctor you register.
+    </div>
+    {% else %}
     <p class="small text-muted mb-0">Local installations deliver email to the server's private outbox folder (see README).</p>
+    {% endif %}
     <p class="aura-auth-foot"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
   </div></div>
 </div>

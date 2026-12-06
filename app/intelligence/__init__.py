@@ -16,7 +16,8 @@ from ..services.transactions import audited_write, report_integrity_failure
 
 bp = Blueprint('intelligence', __name__)
 
-REFUSAL_STATUS = {'provider_unavailable': 503, 'provider_error': 502, 'invalid_output': 502,
+REFUSAL_STATUS = {'provider_unavailable': 503, 'provider_error': 502, 'provider_rate_limited': 503,
+                  'invalid_output': 502,
                   'budget_exhausted': 429, 'not_eligible': 403, 'no_eligible_records': 403,
                   'free_text_not_allowed': 400, 'invalid_question': 400, 'invalid_selection': 400,
                   'invalid_task': 400, 'context_too_large': 400, 'unauthenticated': 401}

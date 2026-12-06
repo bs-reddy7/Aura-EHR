@@ -1,5 +1,6 @@
 {% extends "layouts/workspace.html" %}
 {% from "components/ui.html" import icon, page_header, pill, alert, empty_state %}
+{% set crumbs = [("Account", url_for("account.profile")), ("Sessions & activity", None)] %}
 {% block title %}Sessions & activity{% endblock %}
 {% block page_title %}Sessions & activity{% endblock %}
 

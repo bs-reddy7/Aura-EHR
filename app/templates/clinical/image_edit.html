@@ -1,16 +1,28 @@
 {% extends 'layouts/workspace.html' %}
-{% from "components/ui.html" import page_header, field %}
+{% from "components/ui.html" import icon, page_header, field, alert %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), (image.caption or "Medical image", url_for("clinical.image_detail", patient_id=patient.public_id, image_id=image.public_id)), ("Edit caption", None)] %}
 {% block title %}Edit caption{% endblock %}{% block page_title %}Edit caption{% endblock %}
 {% block content %}
 {{ page_header("Edit image caption", patient.full_name, eyebrow="Medical images") }}
-<section class="card"><div class="card-body">
-  <form method="post" novalidate data-aura-image-edit>
-    {{ form.hidden_tag() }}
-    {{ field(form.caption, help="Only the caption can be changed; the image itself is immutable.", extra={"maxlength": max_caption}) }}
-    <div class="d-flex gap-2 mt-3">
-      <button type="submit" class="btn btn-primary">Save caption</button>
-      <a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">Cancel</a>
-    </div>
-  </form>
-</div></section>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="card aura-form-card"><div class="card-body">
+      {% if form.errors %}<div class="mb-3">{{ alert("danger", "The caption was not saved", "Check the highlighted field.") }}</div>{% endif %}
+      <form method="post" novalidate data-aura-image-edit>
+        {{ form.hidden_tag() }}
+        {{ field(form.caption, help="Up to " ~ max_caption ~ " characters. Only the caption can change; the image itself is immutable.", extra={"maxlength": max_caption}) }}
+        <div class="aura-form-actions">
+          <button type="submit" class="btn btn-primary">{{ icon("check") }}Save caption</button>
+          <a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">Cancel</a>
+          <span class="aura-form-actions-note">{{ icon("lock", "aura-icon-sm") }} Saved as a new signed version</span>
+        </div>
+      </form>
+    </div></section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card"><div class="card-body">
+      <div class="aura-viewer"><img src="{{ url_for('clinical.image_file', patient_id=patient.public_id, image_id=image.public_id) }}" alt="{{ image.caption or 'Medical image' }}" width="{{ image.width }}" height="{{ image.height }}"></div>
+    </div></section>
+  </div>
+</div>
 {% endblock %}

@@ -72,9 +72,34 @@ Implemented in M3/M4: authorization sweep, ownership tampering, mass assignment,
 | `test_m6_views.py` | timeline chronological order, clinical vs record dates, modification timestamps, type and date filters (including invalid and inverted ranges), pagination; owner scoping, anonymous redirect, deleted patients; tampered entries excluded with incomplete warning; tampered patient → 404; missing records → warning instead of empty result; escaping in timeline and dashboard; chart labels in chronological order, units, `null` for missing values, float temperature, empty charts without canvas, accessible table order; date range; 200-point bound with no zero fill (unit); CSP-compatible vitals page; dashboard real counts (deleted patient and entry excluded), activity and completeness; doctor isolation; integrity alert with exclusion; no import of Intelligence by dashboard and view modules (subprocess) |
 | `test_m4_route_sweep.py` (extended) | 49 anonymous and 34 cross-doctor route×method pairs |
 
-No test makes a network call or uses a real API key. The OpenAI SDK client class is replaced by a recording fake, so the exact request that would be sent can be asserted. Model behaviour under prompt injection is **not** covered by automated tests (see `docs/AI.md`).
+## Local demo inbox suite (6 Dec 2026)
+
+| File | Covers |
+|---|---|
+| `test_demo_inbox.py` | **Root-cause regression:** outbox `.eml` is 8-bit and contains the full link on one line. Inbox `.txt`: purpose, recipient, created and expires fields, link on its own line, and the configured base URL and port (5077). `AURA_PORT` drives the default base URL. Unique file per email. Installations sharing an inbox root get separate folders and never see each other's links, or links for another port. The link confirms only through the CSRF-protected POST and only once. GET changes nothing. Invalid and expired (25 h) confirmation links are rejected. The reset flow works; reused and expired (31 min) reset links are rejected. An unknown address writes nothing and gets the same page. The inbox is off in testing, refused by assessment, and not used with SMTP. It is not reachable over HTTP and no route mentions it. Tokens are not logged. A failed inbox write does not break delivery. `open-link` opens the newest link without printing the token, filters by purpose, and refuses outside development. |
+
+Every test installation gets its own temporary `AURA_DEMO_INBOX_DIR` (conftest), so tests never write to `instance/demo_inbox`.
+
+## GroqCloud provider suite (6 Dec 2026)
+
+| File | Covers |
+|---|---|
+| `test_ai_groq.py` | off by default, explicit enablement, settings from the server environment, unknown providers rejected; fixed Groq endpoint with the real SDK client despite `OPENAI_BASE_URL` and config overrides, no retries, no organization/project; ambient `OPENAI_ORG_ID` / `OPENAI_PROJECT_ID` / `OPENAI_CUSTOM_HEADERS` / `OPENAI_ADMIN_KEY` block the provider; redirected client fails closed; model allowlist (8 rejected identifiers, exact two-model set); browser cannot choose model, provider, endpoint or tools; exact request shape per model (strict `json_schema`, fixed reasoning options, no tools/tool_choice/functions/stream); schemas meet strict-mode rules; limits and citations re-validated after strict output; `<think>`, fenced, extra-key and empty content discarded; `length`, `content_filter`, refusal, null content and empty choices fail safely; 429 → `provider_rate_limited`, not retried, charged conservatively, audited; 500/503/498/400/401/404, timeout and connection errors fail safely with no record change; rate limits open the circuit breaker; budget cap blocks before any request; minimized payload for briefing, Q&A and draft; user-created patients, user-authored notes, free text, edited curated records, tampered entries/patients and forged curated markers never sent; cross-doctor, anonymous and CSRF-less requests never reach the provider; draft requires physician approval and records provider/model; UI names the hosted provider and model, not local, not clinically validated; FakeProvider still labelled "not AI"; unavailable Groq leaves the EHR working; each provider receives only its own key; the key never appears in pages, audit events, Sentinel or logs, even when an SDK error echoes it; assessment refuses the Groq provider and keys (including from the environment); default app imports no adapter or SDK (subprocess); FakeProvider works with sockets blocked |
+
+No test makes a network call or uses a real API key. The OpenAI SDK client class is replaced by a recording fake (for both the OpenAI and the Groq adapter), so the exact request that would be sent can be asserted. Model behaviour under prompt injection is **not** covered by automated tests (see `docs/AI.md`).
 
 Not covered by automated tests: visual layout, keyboard-only navigation, screen readers, real disk-full behaviour (simulated with monkeypatching), and concurrent uploads racing the operator orphan command.
+
+## Interface suites (UI passes, December 2026)
+
+| File | Covers |
+|---|---|
+| `test_public_site.py` | public site shell on all public pages; marketing honesty labels; genuine demo HMACs; heart model attribution and size budgets; bundle hygiene; Intelligence copy removed without the blueprint |
+| `test_clinical_ui.py` | no navigation placeholders; active navigation and breadcrumbs; directory details and per-patient view/edit/delete actions; empty states; patient form labels, required markers and linked errors; Add/Edit/Delete reachable for every record section; accessible radio cards, switch, unit suffixes and Flatpickr hook; delete confirmations; patient history; Intelligence links absent without the blueprint |
+
+## Assignment requirements traceability
+
+`docs/REQUIREMENTS.md` maps every mandatory requirement of the assignment (ISHProject2627) to its page, route, form, verification procedure and actual result (PASS / FAIL / NOT TESTED), separately from optional enhancements. It records the end-to-end browser workflow run on 4 December 2026.
 
 ## Manual / browser verification (each milestone)
 

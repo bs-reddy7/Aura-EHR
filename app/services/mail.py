@@ -26,19 +26,22 @@ class MailError(RuntimeError):
     pass
 
 
-def _message(to: str, subject: str, body: str) -> EmailMessage:
+def _message(to: str, subject: str, body: str, *, cte: str | None = None) -> EmailMessage:
     msg = EmailMessage()
     msg["From"] = current_app.config["AURA_MAIL_FROM"]
     msg["To"] = to
     msg["Subject"] = subject
     msg["Message-ID"] = f"<{uuid.uuid4().hex}@aura.local>"
-    msg.set_content(body)
+    msg.set_content(body, cte=cte)
     return msg
 
 
 def send(to: str, subject: str, body: str) -> None:
     backend = current_app.config["AURA_MAIL_BACKEND"]
-    msg = _message(to, subject, body)
+    # Outbox files are read by people: 8bit keeps every line, including the 79+ character
+    # links, intact. The default (quoted-printable) folds lines at 76 characters with a soft
+    # "=" break, which split links when they were copied from the raw .eml file.
+    msg = _message(to, subject, body, cte="8bit" if backend == "outbox" else None)
     try:
         if backend == "outbox":
             _write_outbox(msg)

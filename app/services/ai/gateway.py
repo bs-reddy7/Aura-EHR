@@ -35,8 +35,8 @@ from ..transactions import audited_write, refresh_if_changed
 from ..verification import get_runtime
 from . import budget, schemas
 from .eligibility import record_eligibility
-from .providers import (AIProvider, CircuitBreaker, ProviderError, ProviderRequest, ProviderUnavailable,
-                        build_provider)
+from .providers import (EXTERNAL_PROVIDERS, AIProvider, CircuitBreaker, ProviderError, ProviderRequest,
+                        ProviderUnavailable, build_provider, provider_label)
 from ..quality import completeness_checks
 
 TYPE_ORDER = ('problem', 'medication', 'allergy', 'vital', 'encounter', 'note')
@@ -115,13 +115,15 @@ def provider_status() -> dict:
     try:
         provider = current_provider()
     except ProviderUnavailable as exc:
-        return {'available': False, 'reason': str(exc), 'name': current_app.config.get('AI_PROVIDER'),
-                'external': current_app.config.get('AI_PROVIDER') == 'openai', 'demo': False, 'model': ''}
+        name = current_app.config.get('AI_PROVIDER')
+        return {'available': False, 'reason': str(exc), 'name': name, 'label': provider_label(name),
+                'external': name in EXTERNAL_PROVIDERS, 'demo': False, 'model': ''}
     if provider.external and ai_state().open():
         return {'available': False, 'reason': 'The external provider failed repeatedly; paused for a few minutes.',
-                'name': provider.name, 'external': True, 'demo': False, 'model': provider.model}
-    return {'available': True, 'reason': '', 'name': provider.name, 'external': provider.external,
-            'demo': provider.demo, 'model': provider.model}
+                'name': provider.name, 'label': provider.label, 'external': True, 'demo': False,
+                'model': provider.model}
+    return {'available': True, 'reason': '', 'name': provider.name, 'label': provider.label,
+            'external': provider.external, 'demo': provider.demo, 'model': provider.model}
 
 
 def _age(dob: str) -> int:
@@ -315,6 +317,10 @@ def run(task: str, owner_public_id: str, patient_public_id: str, params: dict | 
         if provider.external:
             ai_state().record_failure()
             budget.settle(estimate, estimate)   # unknown usage: charge the full reservation
+        if exc.rate_limited:
+            _audit(owner_public_id, patient_id, task, provider, 'failure', code='provider_rate_limited')
+            raise AIRefused('provider_rate_limited', 'The AI provider is rate-limiting requests. No output was '
+                                                     'produced; wait a minute before trying again.') from None
         _audit(owner_public_id, patient_id, task, provider, 'failure', code='provider_error', error=str(exc)[:80])
         raise AIRefused('provider_error', 'The AI provider did not respond successfully. No output was produced.') from None
     if provider.external:

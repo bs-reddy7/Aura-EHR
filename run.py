@@ -12,6 +12,7 @@ import ipaddress
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def _is_loopback(host: str) -> bool:
@@ -58,6 +59,10 @@ def main() -> int:
     if lockdown:
         print(f"WARNING: integrity lockdown — changes are refused: {lockdown}", file=sys.stderr)
 
+    base = urlsplit(app.config["AURA_BASE_URL"])
+    if _is_loopback(base.hostname or "") and (base.port or 80) != port:
+        print(f"WARNING: AURA_BASE_URL is {app.config['AURA_BASE_URL']} but this server listens on port {port}; "
+              "confirmation and reset links will point to the wrong port.", file=sys.stderr)
     print(f"AURA ({app.config['ENV_NAME']}) on http://{host}:{port}  — Ctrl+C to stop")
     serve(app, host=host, port=port, threads=8, ident="AURA")
     return 0

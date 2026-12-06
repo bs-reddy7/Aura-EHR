@@ -1,21 +1,27 @@
 {% extends "layouts/app.html" %}
-{% from "components/ui.html" import icon, brand, nav_item %}
-{#- Authenticated application shell (real session required by the deny-by-default guard). -#}
+{% from "components/ui.html" import icon, brand, nav_item, breadcrumbs %}
+{#- Authenticated application shell (real session required by the deny-by-default guard).
+    Pages may set `crumbs` = [(label, href or None), …] for the top-bar breadcrumb trail. -#}
 
 {% block brand %}{{ brand(url_for("clinical.dashboard"), sub="Clinical") }}{% endblock %}
 
 {% block sidebar_nav %}
+{% set _ep = request.endpoint or "" %}
+<div class="aura-sidebar-cta">
+  <a class="btn btn-primary" href="{{ url_for('clinical.patient_create') }}" title="New patient">{{ icon("user-plus") }}<span class="aura-label">New patient</span></a>
+</div>
 <div class="aura-nav-label">Workspace</div>
-{{ nav_item("Overview", "layout-dashboard", url_for("clinical.dashboard"), active=(request.endpoint == "clinical.dashboard")) }}
-{{ nav_item("Patients", "users", url_for("clinical.patients"), active=(request.endpoint == "clinical.patients")) }}
-{{ nav_item("Clinical records", "file-text", unavailable_note="M3") }}
+{{ nav_item("Overview", "layout-dashboard", url_for("clinical.dashboard"), active=(_ep == "clinical.dashboard")) }}
+{{ nav_item("Patients", "users", url_for("clinical.patients"), active=(_ep.startswith("clinical.") and _ep != "clinical.dashboard")) }}
 <div class="aura-nav-label">AURA</div>
-{{ nav_item("AURA Intelligence", "sparkles", url_for("intelligence.drafts_overview"), active=(request.endpoint or "").startswith("intelligence.")) }}
-{{ nav_item("AURA Sentinel", "shield-check", url_for("sentinel.overview"), active=(request.endpoint or "").startswith("sentinel.")) }}
+{% if intelligence_available %}
+{{ nav_item("AURA Intelligence", "sparkles", url_for("intelligence.drafts_overview"), active=_ep.startswith("intelligence.")) }}
+{% endif %}
+{{ nav_item("AURA Sentinel", "shield-check", url_for("sentinel.overview"), active=_ep.startswith("sentinel.")) }}
 <div class="aura-nav-label">Account</div>
-{{ nav_item("Profile", "user", url_for("account.profile"), active=(request.endpoint == "account.profile")) }}
-{{ nav_item("Sessions & activity", "fingerprint", url_for("account.sessions"), active=(request.endpoint == "account.sessions")) }}
-{{ nav_item("Password", "key", url_for("account.change_password"), active=(request.endpoint == "account.change_password")) }}
+{{ nav_item("Profile", "user", url_for("account.profile"), active=(_ep == "account.profile")) }}
+{{ nav_item("Sessions & activity", "fingerprint", url_for("account.sessions"), active=(_ep == "account.sessions")) }}
+{{ nav_item("Password", "key", url_for("account.change_password"), active=(_ep == "account.change_password")) }}
 {% endblock %}
 
 {% block sidebar_foot %}
@@ -24,9 +30,12 @@
 {% endblock %}
 
 {% block topbar_title %}
-<span class="aura-crumb d-none d-sm-inline">AURA</span>
-<span class="aura-crumb d-none d-sm-inline" aria-hidden="true">/</span>
-<span>{% block page_title %}{% endblock %}</span>
+{% if false %}{% block page_title %}{% endblock %}{% endif %}
+{% if crumbs is defined %}
+  {{ breadcrumbs(crumbs) }}
+{% else %}
+  {{ breadcrumbs([("Workspace", url_for("clinical.dashboard")), (self.page_title(), None)]) }}
+{% endif %}
 {% endblock %}
 
 {% block account_menu %}

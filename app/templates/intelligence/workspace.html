@@ -1,10 +1,10 @@
 {% extends 'layouts/workspace.html' %}
-{% from "components/ui.html" import page_header, alert, pill %}
+{% from "components/ui.html" import page_header, alert, pill, icon %}
+{% from "clinical/_patient.html" import patient_header with context %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Intelligence", None)] %}
 {% block title %}AURA Intelligence{% endblock %}{% block page_title %}AURA Intelligence{% endblock %}
 {% block content %}
-{% call page_header("AURA Intelligence", patient.full_name, eyebrow="Patient workspace") %}
-  <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Back to patient</a>
-{% endcall %}
+{{ patient_header(patient, "intelligence") }}
 <div class="d-grid gap-3">
 {% if error %}<div data-aura-ai-error="{{ error.code }}">{{ alert("danger", "Request not completed", error.message) }}</div>{% endif %}
 
@@ -16,7 +16,7 @@
     {% elif provider.demo %}
       {{ alert("info", "Demonstration provider", "Outputs are deterministic templates (FakeProvider), not AI. No data leaves this computer.") }}
     {% else %}
-      {{ alert("warning", "External provider: " ~ provider.name ~ " (" ~ provider.model ~ ")", "Only unmodified records from the pinned curated demonstration dataset are sent, without names, birth dates, identifiers or images. Free-text questions are disabled.") }}
+      <div data-aura-ai-external="{{ provider.name }}" data-aura-ai-model="{{ provider.model }}">{{ alert("warning", "External provider: " ~ provider.label ~ " · model " ~ provider.model, "Hosted inference: the minimized request leaves this computer and is processed by the provider's cloud service. This is not a local model, and the model is not clinically validated. Only unmodified records from the pinned curated demonstration dataset are sent, without names, birth dates, identifiers or images. Free-text questions are disabled.") }}</div>
     {% endif %}
     <dl class="aura-dl mb-0">
       <dt>Records verified for this request</dt><dd>{{ ctx.sources | length }}</dd>

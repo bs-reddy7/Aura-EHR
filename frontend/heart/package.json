@@ -1,0 +1,13 @@
+{
+  "name": "aura-heart-stage-build",
+  "private": true,
+  "description": "Build tooling for AURA's public-site heart (not a runtime dependency; Node is needed only to rebuild).",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "esbuild heart-stage.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=../../app/static/js/heart-stage.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

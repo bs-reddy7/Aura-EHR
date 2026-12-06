@@ -1,9 +1,56 @@
 {% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, page_header, empty_state, initials %}
+{% set crumbs = [("Workspace", url_for("clinical.dashboard")), ("Patients", None)] %}
 {% block title %}Patients{% endblock %}{% block page_title %}Patients{% endblock %}
 {% block content %}
-<h1>Patients</h1><a href="{{ url_for('clinical.patient_create') }}">New patient</a>
-<form method="get"><label for="search">Search</label><input id="search" name="q" value="{{ search }}"><button>Search</button></form>
-<ul>{% for patient in patients %}<li><a href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">{{ patient.full_name }}</a></li>{% endfor %}</ul>
-{% if page > 1 %}<a href="{{ url_for('clinical.patients', q=search, page=page-1) }}">Previous</a>{% endif %}
-{% if has_next %}<a href="{{ url_for('clinical.patients', q=search, page=page+1) }}">Next</a>{% endif %}
+{% call page_header("Patients", "Your patients only. Every name and date of birth below has passed integrity verification.") %}
+  <a class="btn btn-primary" href="{{ url_for('clinical.patient_create') }}">{{ icon("user-plus") }}New patient</a>
+{% endcall %}
+
+<section class="card" data-aura-patient-directory>
+  <div class="aura-toolbar">
+    <form method="get" class="aura-search" role="search" action="{{ url_for('clinical.patients') }}">
+      <label for="search" class="visually-hidden">Search patients by name</label>
+      {{ icon("search") }}
+      <input class="form-control" type="search" id="search" name="q" value="{{ search }}" maxlength="100" placeholder="Search by name…" autocomplete="off">
+    </form>
+    {% if search %}<a class="btn btn-ghost btn-sm" href="{{ url_for('clinical.patients') }}">{{ icon("x") }}Clear search</a>{% endif %}
+  </div>
+
+  {% if patients %}
+  <div class="table-responsive">
+    <table class="aura-table">
+      <caption class="visually-hidden">{{ "Patients matching “" ~ search ~ "”" if search else "Your patients" }}, page {{ page }}</caption>
+      <thead><tr><th scope="col">Patient</th><th scope="col" class="d-none d-sm-table-cell">Date of birth</th><th scope="col" class="text-end">Actions</th></tr></thead>
+      <tbody>
+      {% for patient in patients %}
+        <tr data-aura-patient-row>
+          <td><div class="aura-patient-cell">{{ initials(patient.full_name, "sm") }}<div><a href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">{{ patient.full_name }}</a><span class="aura-cell-sub d-sm-none">Born {{ patient.date_of_birth }}</span></div></div></td>
+          <td class="num d-none d-sm-table-cell">{{ patient.date_of_birth }}</td>
+          <td>
+            <div class="aura-row-actions">
+              <a class="btn btn-ghost" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}" aria-label="Open record of {{ patient.full_name }}" title="Open record">{{ icon("eye") }}</a>
+              <a class="btn btn-ghost" href="{{ url_for('clinical.patient_edit', patient_id=patient.public_id) }}" aria-label="Edit {{ patient.full_name }}" title="Edit patient">{{ icon("pencil") }}</a>
+              <a class="btn btn-danger-ghost" href="{{ url_for('clinical.patient_delete_confirmation', patient_id=patient.public_id) }}" aria-label="Delete {{ patient.full_name }}" title="Delete patient">{{ icon("trash") }}</a>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif search %}
+    <div class="card-body">{{ empty_state("search", "No patients match “" ~ search ~ "”", "Check the spelling or clear the search to see all your patients.", "Clear search", url_for('clinical.patients')) }}</div>
+  {% else %}
+    <div class="card-body">{{ empty_state("users", "No patients yet", "Register your first patient to start a record. Use fictional data only.", "New patient", url_for('clinical.patient_create')) }}</div>
+  {% endif %}
+
+  {% if page > 1 or has_next %}
+  <nav class="aura-pager" aria-label="Pagination">
+    {% if page > 1 %}<a class="btn btn-outline btn-sm" href="{{ url_for('clinical.patients', q=search, page=page - 1) }}">{{ icon("arrow-left") }}Previous</a>{% else %}<span></span>{% endif %}
+    <span>Page {{ page }}</span>
+    {% if has_next %}<a class="btn btn-outline btn-sm" href="{{ url_for('clinical.patients', q=search, page=page + 1) }}">Next{{ icon("arrow-right") }}</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</section>
 {% endblock %}

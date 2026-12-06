@@ -7,7 +7,37 @@ University Health Informatics project: a locally hosted, security-first, AI-assi
 - **AURA Sentinel:** audit and integrity
 
 > **Synthetic data only.** Never enter real patient information.
-> **Status:** Milestone 2 is complete; Milestone 3 is in progress. See [docs/TASKS.md](docs/TASKS.md). Images and AI are **not yet implemented**.
+> **Status (7 Dec 2026 presentation build):** milestones M1–M6 are implemented: clinical records, secure images, AURA Intelligence (offline FakeProvider by default) and AURA Sentinel. See [docs/TASKS.md](docs/TASKS.md) for what is verified and the known limitations. Live GroqCloud inference is implemented but **has not been verified against the live API**.
+
+## Quick start for teammates (Windows, PowerShell)
+
+Requires Python 3.12 and Git. No API key and no Node.js are needed.
+
+```powershell
+git clone https://github.com/bs-reddy7/Aura-EHR.git
+cd Aura-EHR
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+
+# Your OWN installation: four cryptographic keys (%LOCALAPPDATA%\AURA\keys) and a database
+# (instance\aura.db, checkpoints in %LOCALAPPDATA%\AURA\checkpoints). Run each ONCE.
+.\.venv\Scripts\python.exe -m app.cli init-keys
+.\.venv\Scripts\python.exe -m app.cli init-db
+
+# Start AURA in development mode with the local demo inbox (offline FakeProvider, no API key)
+.\start-demo.ps1
+```
+
+If PowerShell refuses to run scripts, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or start with `powershell -ExecutionPolicy Bypass -File .\start-demo.ps1`.
+
+Then:
+
+1. Open http://127.0.0.1:5000/register and register a **fictional** doctor. Use a new username and a new fictional email address (for example `dr.example@example.org`); an existing username or email never receives a confirmation link.
+2. Open the newest `.txt` file in `instance\demo_inbox\port-5000_install-<id>\` (VS Code: Ctrl+click the link), or run `.\start-demo.ps1 -OpenLink` in a second terminal. Press **Confirm my email** on the page that opens, then sign in.
+3. Seed the fictional demonstration patients (second terminal, repository root): `.\.venv\Scripts\python.exe -m app.cli seed-demo --username <your-username>`.
+4. Stop the server with Ctrl+C.
+
+Never commit `.env`, keys, databases, `instance\`, uploads or inbox/outbox files; they are git-ignored. Run the tests with `.\.venv\Scripts\python.exe -m pytest`.
 
 **Status (M6 implemented, pending project-lead review):** patient CRUD, six typed clinical entry types, secure medical images (JPEG/PNG, sanitized, privately stored, signed manifests) and the doctor-scoped AURA Sentinel page, all with signed versions, tombstones and verify-before-disclose. AURA Intelligence (M5) adds patient briefings, curated record Q&A, physician-reviewed documentation drafts and deterministic completeness checks through a privacy gateway; the default provider is an offline deterministic demonstration provider (not AI). M6 adds a verified clinical timeline, vital-sign trend charts and a verified physician dashboard. **Release plan:** AURA Intelligence is a presentation-only feature and will be removed entirely from the security-assessment release (deterministic completeness checks remain); see `docs/AI.md`. Schema version **6** requires a new installation at unused paths (including a new `AURA_UPLOAD_DIR`); there is no migration. Do not initialize over or delete an existing installation; retain its database, checkpoints, uploads and keys separately.
 
@@ -23,7 +53,7 @@ python -m venv .venv
 Copy-Item .env.example .env          # then edit values; never commit .env
 # Create the four keys ONCE (outside the repo; default %LOCALAPPDATA%\AURA\keys)
 .\.venv\Scripts\python.exe -m app.cli init-keys
-# Create the database and checkpoint file ONCE (default instanceura.db and %LOCALAPPDATA%\AURA\checkpoints)
+# Create the database and checkpoint file ONCE (default instance\aura.db and %LOCALAPPDATA%\AURA\checkpoints)
 .\.venv\Scripts\python.exe -m app.cli init-db
 ```
 
@@ -44,7 +74,7 @@ Images are stored under `AURA_UPLOAD_DIR` (default `instance\uploads`, git-ignor
 
 ### AURA Intelligence
 
-By default `AI_PROVIDER=fake`: an offline, deterministic, template-based provider whose output is labelled "not AI". No data leaves the computer and no key is needed. Real OpenAI inference is opt-in for local development only, and only for unmodified records seeded from the pinned curated demonstration dataset; see `docs/AI.md` ("Enabling real OpenAI inference locally"). The assessment configuration refuses to start with an API key, a non-fake provider or external inference enabled. AURA is an educational prototype designed with GDPR principles in mind, not a certified GDPR-compliant product.
+By default `AI_PROVIDER=fake`: an offline, deterministic, template-based provider whose output is labelled "not AI". No data leaves the computer and no key is needed. Hosted inference (GroqCloud or OpenAI) is opt-in for a separate demonstration installation only, and only for unmodified records seeded from the pinned curated demonstration dataset; see `docs/AI.md` ("Enabling GroqCloud for the demonstration"). The assessment configuration refuses to start with any external AI key, a non-fake provider or external inference enabled. AURA is an educational prototype designed with GDPR principles in mind, not a certified GDPR-compliant product.
 
 ### Demonstration data
 
@@ -69,10 +99,14 @@ Demo walkthrough (Intelligence): open a seeded patient → *AURA Intelligence* �
 
 ### Registering and confirming an account (local outbox)
 
+**Presentation start:** run `.\start-demo.ps1` from the repository root (add `-Groq` for GroqCloud, which prompts for the key with hidden input; add `-Installation separate` for the `%LOCALAPPDATA%\AURA-demo` installation on port 5077). The script uses an existing installation only. It starts AURA in development mode with the demo inbox enabled, fixed paths, port and base URL. It prints the application URL and the exact demo inbox folder, and restores the session's environment when the server stops. It refuses to start if the port is already in use. Without `AURA_ENV=development`, AURA runs in **assessment** mode (the default), where the demo inbox is deliberately disabled.
+
 1. Open http://127.0.0.1:5000/register and create a doctor account (synthetic details only).
-2. AURA writes the confirmation email as an `.eml` file to `instance\mail_outbox\` (or `AURA_MAIL_OUTBOX_DIR`). It is never served over HTTP. Open the newest file in a mail client or text editor and copy the `http://127.0.0.1:5000/confirm-email/...` link. If the line is wrapped with `=` characters (quoted-printable encoding), join it, or open the file in a mail client.
+2. AURA writes the confirmation email as an `.eml` file to `instance\mail_outbox\` (or `AURA_MAIL_OUTBOX_DIR`). The link is on one unbroken line (outbox files use 8-bit encoding, not quoted-printable). In `AURA_ENV=development` only, AURA also writes a readable `.txt` copy to `instance\demo_inbox\port-<port>_install-<id>\` (or `AURA_DEMO_INBOX_DIR`): purpose, recipient, creation and expiry time, and the link on its own line, so Ctrl+click works in VS Code. Each installation has its own sub-folder. Alternatively, run `python -m app.cli open-link [--purpose confirmation|reset] [--no-browser]` in a terminal with the same `AURA_*` settings as the server; it opens the newest link of **that** installation in the default browser. Neither folder is ever served over HTTP. The demo inbox is disabled in assessment.
 3. Open the link and press **Confirm my email**. The account is confirmed only by this POST, not by opening the link.
-4. Sign in at `/login`. Password-reset emails arrive in the same folder.
+4. Sign in at `/login`. Password-reset emails arrive in the same folders.
+
+On Windows, restrict the demo inbox to your own account once: `icacls instance\demo_inbox /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"` (from `cmd`; in PowerShell use `"${env:USERNAME}:(OI)(CI)F"`). `run.py` warns at startup if the port in `AURA_BASE_URL` differs from the port it serves on.
 
 For real email, set `AURA_MAIL_BACKEND=smtp` and the `AURA_SMTP_*` variables in `.env` (STARTTLS on 587 or TLS on 465). Links use `AURA_BASE_URL`, which must match the address you serve on.
 
@@ -111,4 +145,4 @@ Runs on loopback HTTP via Waitress. External AI is disabled and no API key is pr
 
 ## Third-party assets
 
-Tabler (MIT), Tabler Icons (MIT), Chart.js (MIT), Flatpickr (MIT), Inter (SIL OFL 1.1). Licences and hashes are in `app/static/vendor/`.
+Tabler (MIT), Tabler Icons (MIT), Chart.js (MIT), Flatpickr (MIT), Inter (SIL OFL 1.1). Public site only: three.js 0.187.0 (MIT, bundled into `app/static/js/heart-stage.js`), the BodyParts3D heart model (© The Database Center for Life Science, CC BY 4.0, modified), GSAP 3.15.1 with ScrollTrigger (GreenSock Standard "No Charge" License, not OSI open source), Lenis 1.3.30 (MIT), Manrope and Instrument Serif (SIL OFL 1.1). The bundle and model are built from `frontend/heart/` (see its README); Node.js is only needed to rebuild them. Licences and hashes are in `app/static/vendor/`.

@@ -1,23 +1,25 @@
 {% extends "layouts/workspace.html" %}
-{% from "components/ui.html" import icon, page_header, empty_state, pill, alert %}
+{% from "components/ui.html" import icon, page_header, empty_state, pill, alert, initials %}
+{% set crumbs = [("Workspace", None), ("Overview", None)] %}
 {% block title %}Overview{% endblock %}
 {% block page_title %}Overview{% endblock %}
 
 {% block content %}
 {% call page_header("Welcome, " ~ current_doctor.full_name, "Your verified clinical workspace. Every number below is computed from your own records after integrity verification.") %}
-  <a class="btn btn-primary" href="{{ url_for('clinical.patient_create') }}">New patient</a>
+  <a class="btn btn-outline" href="{{ url_for('clinical.patients') }}">{{ icon("users") }}Patient directory</a>
+  <a class="btn btn-primary" href="{{ url_for('clinical.patient_create') }}">{{ icon("user-plus") }}New patient</a>
 {% endcall %}
 
 {% if not dash.report.ok %}
 <div class="mb-3" data-aura-dashboard-integrity="failed">{{ alert("danger", "Integrity alert",
    dash.withheld ~ " of your record(s) failed verification or are missing. They are excluded from these figures and withheld from clinical pages.") }}
-  <a class="btn btn-sm btn-outline" href="{{ url_for('sentinel.overview') }}">Open AURA Sentinel</a></div>
+  <a class="btn btn-sm btn-outline mt-2" href="{{ url_for('sentinel.overview') }}">{{ icon("shield-check") }}Open AURA Sentinel</a></div>
 {% endif %}
 {% if dash.report.install_lockdown %}<div class="mb-3" data-aura-dashboard-lockdown>{{ alert("danger", "Integrity lockdown", "AURA is refusing all changes until the operator verifies the installation.") }}</div>{% endif %}
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
   {% for label, ic, value, key, href, note in [
-    ("Active patients", "users", dash.active_patients, "patients", url_for('clinical.patients'), "Verified, not deleted"),
+    ("Active patients", "users", dash.active_patients, "patients", url_for('clinical.patients'), "Open patient directory"),
     ("Clinical entries", "file-text", dash.clinical_entries, "entries", url_for('clinical.patients'), "Verified, not deleted"),
     ("Medical images", "photo", dash.images, "images", url_for('clinical.patients'), "Verified, not deleted"),
   ] %}
@@ -47,7 +49,7 @@
         <thead><tr><th scope="col">Recorded (UTC)</th><th scope="col">Patient</th><th scope="col">Record</th></tr></thead>
         <tbody>
         {% for a in dash.activity %}
-          <tr data-aura-activity-item><td>{{ a.at[:16] | replace('T', ' ') }}</td>
+          <tr data-aura-activity-item><td class="num">{{ a.at[:16] | replace('T', ' ') }}</td>
             <td><a href="{{ url_for('clinical.patient_detail', patient_id=a.patient.public_id) }}">{{ a.patient.full_name }}</a></td>
             <td>{% if a.entry_id %}<a href="{{ url_for('clinical.entry_detail', patient_id=a.patient.public_id, entry_id=a.entry_id) }}">{{ a.title }}</a>{% else %}<a href="{{ url_for('clinical.image_detail', patient_id=a.patient.public_id, image_id=a.image_id) }}">{{ a.title }}</a>{% endif %}
               <span class="text-muted">· {{ a.kind }}{% if a.updated %} (updated){% endif %}</span></td></tr>
@@ -59,15 +61,23 @@
       {% endif %}
     </section>
   </div>
-  <div class="col-xl-4">
-    <section class="card h-100" data-aura-recent-patients>
-      <header class="card-header"><h2 class="card-title">Recently registered patients</h2></header>
-      <div class="card-body">
-        {% if dash.registrations %}
-        <ul class="list-unstyled mb-0">{% for r in dash.registrations %}<li class="mb-2"><a href="{{ url_for('clinical.patient_detail', patient_id=r.patient.public_id) }}">{{ r.patient.full_name }}</a> <span class="small text-muted">{{ r.at[:10] }}</span></li>{% endfor %}</ul>
-        {% else %}<p class="mb-0">No patients yet.</p>{% endif %}
-        <a class="btn btn-outline btn-sm mt-3" href="{{ url_for('clinical.patients') }}">All patients</a>
+  <div class="col-xl-4 d-grid gap-3 align-content-start">
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">Quick actions</h2></header>
+      <div class="card-body aura-quick">
+        <a href="{{ url_for('clinical.patient_create') }}">{{ icon("user-plus") }}<span>Register a patient<small>Name and date of birth</small></span></a>
+        <a href="{{ url_for('clinical.patients') }}">{{ icon("search") }}<span>Find a patient<small>Search your patient directory</small></span></a>
+        <a href="{{ url_for('sentinel.overview') }}">{{ icon("shield-check") }}<span>Verify record integrity<small>AURA Sentinel</small></span></a>
       </div>
+    </section>
+    <section class="card" data-aura-recent-patients>
+      <header class="card-header"><h2 class="card-title">Recently registered patients</h2></header>
+      {% if dash.registrations %}
+      <ul class="list-unstyled mb-0">{% for r in dash.registrations %}
+        <li class="d-flex align-items-center gap-2 px-3 py-2 border-top">{{ initials(r.patient.full_name, "sm") }}<a href="{{ url_for('clinical.patient_detail', patient_id=r.patient.public_id) }}">{{ r.patient.full_name }}</a> <span class="small text-muted ms-auto">{{ r.at[:10] }}</span></li>
+      {% endfor %}</ul>
+      {% else %}<div class="card-body"><p class="mb-0 text-muted">No patients yet.</p></div>{% endif %}
+      <div class="card-body pt-2"><a class="btn btn-outline btn-sm" href="{{ url_for('clinical.patients') }}">All patients{{ icon("arrow-right", "aura-icon-sm") }}</a></div>
     </section>
   </div>
   <div class="col-xl-8">
@@ -94,7 +104,7 @@
         </dl>
         <div class="d-flex gap-2 mt-3 flex-wrap">
           <a class="btn btn-outline btn-sm" href="{{ url_for('account.sessions') }}">Sessions & activity</a>
-          <a class="btn btn-outline btn-sm" href="{{ url_for('sentinel.overview') }}">AURA Sentinel</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('account.profile') }}">Profile</a>
         </div>
       </div>
     </section>

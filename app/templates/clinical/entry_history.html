@@ -1,19 +1,26 @@
 {% extends 'layouts/workspace.html' %}
-{% from "components/ui.html" import page_header, pill %}
-{% from "clinical/_entry_macros.html" import entry_rows %}
+{% from "components/ui.html" import icon, page_header, pill %}
+{% from "clinical/_entry_macros.html" import multiline %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id))]
+   + ([("Version history", None)] if entry.is_deleted else [(entry.title, url_for("clinical.entry_detail", patient_id=patient.public_id, entry_id=entry.public_id)), ("Version history", None)]) %}
 {% block title %}Entry history{% endblock %}{% block page_title %}Entry history{% endblock %}
 {% block content %}
-{% call page_header("History: " ~ entry.title, patient.full_name ~ " · " ~ history | length ~ " authenticated versions", eyebrow=entry.spec.label) %}
-  {% if not entry.is_deleted %}<a class="btn btn-outline" href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) }}">Back to entry</a>{% endif %}
+{% call page_header("History: " ~ entry.title, patient.full_name ~ " · " ~ history | length ~ " authenticated version" ~ ("s" if history | length != 1 else ""), eyebrow=entry.spec.label) %}
+  {% if not entry.is_deleted %}<a class="btn btn-outline" href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ icon("arrow-left") }}Back to entry</a>{% endif %}
   <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Back to patient</a>
 {% endcall %}
-<div class="d-grid gap-3">
-{% for item in history %}
-<section class="card" data-aura-version="{{ item.version_no }}">
-  <header class="card-header"><h2 class="card-title">Version {{ item.version_no }} · {{ item.action }}{% if item.is_deleted %} {{ pill("Deleted", "danger") }}{% endif %}</h2>
-    <p class="card-subtitle mb-0">{{ item.created_at }}</p></header>
-  <div class="card-body">{{ entry_rows(item.rows) }}</div>
-</section>
-{% endfor %}
-</div>
+<section class="card"><div class="card-body">
+  <ol class="aura-versions">
+  {% for item in history %}
+    <li class="{{ 'is-deleted' if item.is_deleted else '' }}" data-aura-version="{{ item.version_no }}">
+      <div class="aura-version-head">Version {{ item.version_no }} · {{ item.action }}{% if item.is_deleted %} {{ pill("deleted", "warning") }}{% endif %}
+        <span class="aura-version-time">{{ item.created_at }}</span></div>
+      <div class="aura-version-body"><dl class="aura-dl-rows">
+        {% for label, value in item.rows %}<div><dt>{{ label }}</dt><dd>{{ multiline(value) }}</dd></div>{% endfor %}
+      </dl></div>
+    </li>
+  {% endfor %}
+  </ol>
+  <p class="small text-muted mb-0">Every version is authenticated and verified before display. Versions are never edited or removed.</p>
+</div></section>
 {% endblock %}

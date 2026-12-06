@@ -64,7 +64,8 @@ def list_patients(owner_public_id: str, search: str = '', page: int = 1):
         if patient is not None:
             # Keep only verified values: reporting a later integrity failure rolls
             # back the session and expires ORM objects already in this list.
-            result.append(SimpleNamespace(public_id=patient.public_id, full_name=patient.full_name))
+            result.append(SimpleNamespace(public_id=patient.public_id, full_name=patient.full_name,
+                                          date_of_birth=patient.date_of_birth))
     return result[:25], len(ids) > 25
 
 

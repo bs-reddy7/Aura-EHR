@@ -29,10 +29,11 @@ class BaseConfig:
 
     # Feature switches
     DEV_PREVIEW_ENABLED = False
+    DEMO_INBOX_ENABLED = False   # readable .txt copies of auth links (development only)
     AI_EXTERNAL_ENABLED = False
     AI_PROVIDER = "fake"
 
-    # AURA Intelligence limits (docs/AI.md). The OpenAI endpoint is fixed in code.
+    # AURA Intelligence limits (docs/AI.md). Provider endpoints and model allowlists are fixed in code.
     AI_TIMEOUT_SECONDS = 20
     AI_MAX_RETRIES = 1
     AI_MAX_CONTEXT_CHARS = 12000
@@ -97,11 +98,16 @@ class BaseConfig:
             "AURA_MAIL_BACKEND": os.environ.get("AURA_MAIL_BACKEND", "outbox"),
             "AURA_MAIL_OUTBOX_DIR": os.environ.get("AURA_MAIL_OUTBOX_DIR")
             or str(PROJECT_ROOT / "instance" / "mail_outbox"),
+            # Development-only demo inbox (git-ignored, never served); see services/demo_inbox.py.
+            "AURA_DEMO_INBOX_DIR": os.environ.get("AURA_DEMO_INBOX_DIR")
+            or str(PROJECT_ROOT / "instance" / "demo_inbox"),
             # AURA Intelligence: external inference is off unless explicitly enabled.
             "AI_PROVIDER": (os.environ.get("AI_PROVIDER") or "fake").strip().lower(),
             "AI_EXTERNAL_ENABLED": _env_flag("AI_EXTERNAL_ENABLED"),
             "OPENAI_API_KEY": os.environ.get("OPENAI_API_KEY") or None,
             "AI_OPENAI_MODEL": (os.environ.get("AI_OPENAI_MODEL") or "gpt-5-mini").strip(),
+            "GROQ_API_KEY": os.environ.get("GROQ_API_KEY") or None,
+            "AI_GROQ_MODEL": (os.environ.get("AI_GROQ_MODEL") or "openai/gpt-oss-120b").strip(),
             "AI_DAILY_BUDGET_USD": os.environ.get("AI_DAILY_BUDGET_USD", "1.00"),
             "AI_DAILY_REQUEST_CAP": os.environ.get("AI_DAILY_REQUEST_CAP", "200"),
             "AI_PRICE_PER_1M_TOKENS_USD": os.environ.get("AI_PRICE_PER_1M_TOKENS_USD", "15.00"),
@@ -119,6 +125,7 @@ class DevelopmentConfig(BaseConfig):
     ENV_NAME = "development"
     DEBUG = False  # the Werkzeug debugger is never used; Waitress serves all environments
     DEV_PREVIEW_ENABLED = True
+    DEMO_INBOX_ENABLED = True
     TEMPLATES_AUTO_RELOAD = True
     SEND_FILE_MAX_AGE_DEFAULT = 0
 
@@ -143,11 +150,14 @@ class TestingConfig(BaseConfig):
             "AURA_BASE_URL": "http://127.0.0.1:5000",
             "AURA_MAIL_BACKEND": "outbox",
             "AURA_MAIL_OUTBOX_DIR": None,
+            "AURA_DEMO_INBOX_DIR": None,
             "AURA_UPLOAD_DIR": None,
             "AI_PROVIDER": "fake",
             "AI_EXTERNAL_ENABLED": False,
             "OPENAI_API_KEY": None,
             "AI_OPENAI_MODEL": "gpt-5-mini",
+            "GROQ_API_KEY": None,
+            "AI_GROQ_MODEL": "openai/gpt-oss-120b",
             "AI_DAILY_BUDGET_USD": "1.00",
             "AI_DAILY_REQUEST_CAP": "200",
             "AI_PRICE_PER_1M_TOKENS_USD": "15.00",
@@ -162,6 +172,7 @@ class TestingConfig(BaseConfig):
 class AssessmentConfig(BaseConfig):
     ENV_NAME = "assessment"
     DEV_PREVIEW_ENABLED = False
+    DEMO_INBOX_ENABLED = False
     AI_EXTERNAL_ENABLED = False
 
 
@@ -176,6 +187,11 @@ DEFAULT_ENV = "assessment"
 
 class ConfigurationError(RuntimeError):
     pass
+
+
+# Every external AI provider and its credential. The assessment configuration refuses all of them.
+AI_PROVIDERS = ("fake", "openai", "groq")
+EXTERNAL_AI_CREDENTIALS = ("OPENAI_API_KEY", "GROQ_API_KEY")
 
 
 def get_config_class(name: str | None) -> type[BaseConfig]:
@@ -194,16 +210,20 @@ def validate_config(config: dict) -> None:
     if env == "assessment":
         if config.get("DEV_PREVIEW_ENABLED"):
             raise ConfigurationError("The development UI preview cannot be enabled in assessment.")
+        if config.get("DEMO_INBOX_ENABLED"):
+            raise ConfigurationError("The local demo inbox cannot be enabled in assessment.")
         if config.get("DEBUG"):
             raise ConfigurationError("DEBUG cannot be enabled in assessment.")
         if config.get("AI_EXTERNAL_ENABLED"):
             raise ConfigurationError("External AI inference cannot be enabled in assessment.")
         if config.get("AI_PROVIDER", "fake") != "fake":
             raise ConfigurationError("Only the offline demonstration AI provider is allowed in assessment.")
-        if config.get("OPENAI_API_KEY"):
-            raise ConfigurationError("No external AI API key may be present in the assessment configuration.")
-    if config.get("AI_PROVIDER", "fake") not in ("fake", "openai"):
-        raise ConfigurationError("AI_PROVIDER must be 'fake' or 'openai'.")
+        present = [name for name in EXTERNAL_AI_CREDENTIALS if config.get(name)]
+        if present:
+            raise ConfigurationError("No external AI API key may be present in the assessment configuration "
+                                     f"(found: {', '.join(present)}).")
+    if config.get("AI_PROVIDER", "fake") not in AI_PROVIDERS:
+        raise ConfigurationError("AI_PROVIDER must be one of: " + ", ".join(AI_PROVIDERS) + ".")
     try:
         for name in ("AI_DAILY_BUDGET_USD", "AI_PRICE_PER_1M_TOKENS_USD"):
             if float(config.get(name, "0")) < 0:

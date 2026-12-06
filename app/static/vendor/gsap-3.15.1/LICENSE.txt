@@ -1,0 +1,23 @@
+GSAP 3.15.1 (gsap.min.js, ScrollTrigger.min.js)
+Copyright 2026, GreenSock. All rights reserved.
+
+Distributed under GreenSock's Standard "No Charge" License:
+https://gsap.com/standard-license
+
+This is NOT an OSI-approved open-source licence (licensor: Webflow; terms effective
+30 April 2025). Summary of the terms as read on 4 December 2026 — the URL above is
+authoritative:
+- Use on any website, web application or digital interface is permitted at no
+  charge, including commercial use. No attribution is required.
+- Prohibited: building tools that let users create visual animations without code
+  and that compete with Webflow's visual animation building capabilities; reverse
+  engineering to create competitive products; removing or altering proprietary
+  notices (the copyright headers in these files are kept unmodified).
+- Webflow may amend the terms or terminate the licence for non-compliance.
+AURA, a university EHR prototype, is not a prohibited use.
+
+Source: npm gsap@3.15.1 (registry integrity
+sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==).
+The files in this folder are the unmodified dist/*.min.js files of that package.
+The package itself ships no separate licence file; this notice records the terms
+referenced by the copyright header in each file.

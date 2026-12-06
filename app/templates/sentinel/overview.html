@@ -1,6 +1,7 @@
 {% extends 'layouts/workspace.html' %}
 {% from "components/ui.html" import page_header, alert, pill %}
 {% from "sentinel/_activity_table.html" import activity_table %}
+{% set crumbs = [("Workspace", url_for("clinical.dashboard")), ("AURA Sentinel", None)] %}
 {% block title %}AURA Sentinel{% endblock %}{% block page_title %}AURA Sentinel{% endblock %}
 {% block content %}
 {% call page_header("AURA Sentinel", "Integrity status of your records and your security activity. Only your own records and events are shown.") %}

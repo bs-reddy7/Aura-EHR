@@ -113,38 +113,66 @@
 </div>
 {%- endmacro %}
 
-{#- Form fields (WTForms). Errors are linked with aria-describedby. -#}
-{% macro field(f, help=None, placeholder=None, autocomplete=None, type=None, extra={}) -%}
+{#- Form fields (WTForms). Errors are linked with aria-describedby; required fields carry a
+    visible marker (and the input keeps its `required` flag for assistive technology). -#}
+{% macro field_label(f, required=False) -%}
+<label class="form-label" for="{{ f.id }}">{{ f.label.text }}{% if required or f.flags.required %}<span class="aura-req" aria-hidden="true">*</span>{% endif %}</label>
+{%- endmacro %}
+
+{% macro field_error(f) -%}
+{% if f.errors %}<div class="invalid-feedback d-block" id="{{ f.id }}-error">{{ icon("alert-circle", "aura-icon-sm") }}<span>{{ f.errors | join(" ") }}</span></div>{% endif %}
+{%- endmacro %}
+
+{% macro field(f, help=None, placeholder=None, autocomplete=None, type=None, extra={}, required=False, suffix=None, cls="") -%}
 {%- set described = [] -%}
 {%- if help %}{% set _ = described.append(f.id ~ "-help") %}{% endif -%}
 {%- if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif -%}
-<div class="aura-field">
-  {{ f.label(class_="form-label") }}
+<div class="aura-field {{ cls }}">
+  {{ field_label(f, required) }}
   {% set kwargs = {"class_": "form-control" ~ (" is-invalid" if f.errors else "")} %}
   {% if placeholder %}{% set _ = kwargs.update({"placeholder": placeholder}) %}{% endif %}
   {% if autocomplete %}{% set _ = kwargs.update({"autocomplete": autocomplete}) %}{% endif %}
   {% if type %}{% set _ = kwargs.update({"type": type}) %}{% endif %}
   {% if described %}{% set _ = kwargs.update({"aria-describedby": described | join(" ")}) %}{% endif %}
   {% if f.errors %}{% set _ = kwargs.update({"aria-invalid": "true"}) %}{% endif %}
+  {% if required %}{% set _ = kwargs.update({"aria-required": "true"}) %}{% endif %}
   {% set _ = kwargs.update(extra) %}
-  {{ f(**kwargs) }}
+  {% if suffix %}<div class="input-group">{{ f(**kwargs) }}<span class="input-group-text">{{ suffix }}</span></div>
+  {% else %}{{ f(**kwargs) }}{% endif %}
   {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
-  {% if f.errors %}<div class="invalid-feedback d-block" id="{{ f.id }}-error">{{ f.errors | join(" ") }}</div>{% endif %}
+  {{ field_error(f) }}
 </div>
 {%- endmacro %}
 
-{% macro select_field(f, help=None) -%}
-<div class="aura-field">
-  {{ f.label(class_="form-label") }}
-  {{ f(class_="form-select" ~ (" is-invalid" if f.errors else ""), **({"aria-describedby": f.id ~ "-help"} if help else {})) }}
+{% macro select_field(f, help=None, required=False, cls="") -%}
+{%- set described = [] -%}
+{%- if help %}{% set _ = described.append(f.id ~ "-help") %}{% endif -%}
+{%- if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif -%}
+<div class="aura-field {{ cls }}">
+  {{ field_label(f, required) }}
+  {{ f(class_="form-select" ~ (" is-invalid" if f.errors else ""), **({"aria-describedby": described | join(" ")} if described else {})) }}
   {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
-  {% if f.errors %}<div class="invalid-feedback d-block">{{ f.errors | join(" ") }}</div>{% endif %}
+  {{ field_error(f) }}
 </div>
+{%- endmacro %}
+
+{#- Radio group rendered as option cards (fieldset + legend). -#}
+{% macro radio_cards(f, legend, required=False, help=None) -%}
+<fieldset class="aura-field"{% if f.errors %} aria-describedby="{{ f.id }}-error"{% elif help %} aria-describedby="{{ f.id }}-help"{% endif %}>
+  <legend class="form-label">{{ legend }}{% if required %}<span class="aura-req" aria-hidden="true">*</span>{% endif %}</legend>
+  <div class="aura-choice-group{% if f.errors %} is-invalid{% endif %}">
+    {% for option in f %}
+    <div class="aura-choice">{{ option() }}{{ option.label() }}</div>
+    {% endfor %}
+  </div>
+  {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
+  {{ field_error(f) }}
+</fieldset>
 {%- endmacro %}
 
 {% macro password_field(f, autocomplete="current-password", help=None, meter_min=None) -%}
 <div class="aura-field">
-  {{ f.label(class_="form-label") }}
+  {{ field_label(f) }}
   <div class="aura-password">
     {{ f(class_="form-control" ~ (" is-invalid" if f.errors else ""), autocomplete=autocomplete, spellcheck="false", autocapitalize="off", **({"aria-describedby": f.id ~ "-help"} if help or meter_min else {})) }}
     <button type="button" class="btn btn-ghost btn-icon-only btn-sm aura-password-toggle" data-aura-password-toggle aria-controls="{{ f.id }}" aria-pressed="false" aria-label="Show password">{{ icon("eye") }}</button>
@@ -156,7 +184,7 @@
   </div>
   {% endif %}
   {% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}
-  {% if f.errors %}<div class="invalid-feedback d-block">{{ f.errors | join(" ") }}</div>{% endif %}
+  {{ field_error(f) }}
 </div>
 {%- endmacro %}
 
@@ -167,6 +195,30 @@
   {% if help %}<div class="form-hint">{{ help }}</div>{% endif %}
   {% if f.errors %}<div class="invalid-feedback d-block">{{ f.errors | join(" ") }}</div>{% endif %}
 </div>
+{%- endmacro %}
+
+{% macro switch(f, help=None) -%}
+<div class="aura-field">
+  <div class="aura-switch form-switch">
+    {{ f(class_="form-check-input" ~ (" is-invalid" if f.errors else ""), role="switch", **({"aria-describedby": f.id ~ "-help"} if help else {})) }}
+    <div>{{ f.label(class_="form-check-label") }}{% if help %}<div class="form-hint" id="{{ f.id }}-help">{{ help }}</div>{% endif %}</div>
+  </div>
+  {{ field_error(f) }}
+</div>
+{%- endmacro %}
+
+{#- Breadcrumb trail for the top bar: items are (label, href-or-None). -#}
+{% macro breadcrumbs(items) -%}
+<nav aria-label="Breadcrumb"><ol class="aura-crumbs">
+  {% for label, href in items %}
+  <li>{% if loop.last %}<span aria-current="page">{{ label }}</span>{% elif href %}<a href="{{ href }}">{{ label }}</a>{% else %}<span>{{ label }}</span>{% endif %}</li>
+  {% endfor %}
+</ol></nav>
+{%- endmacro %}
+
+{% macro initials(name, cls="") -%}
+{%- set parts = (name or "?").replace("-", " ").split() -%}
+<span class="aura-initials {{ cls }}" aria-hidden="true">{{ (parts[0][:1] ~ (parts[-1][:1] if parts | length > 1 else "")) | upper }}</span>
 {%- endmacro %}
 
 {% macro preview_banner(text) -%}

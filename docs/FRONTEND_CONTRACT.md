@@ -4,7 +4,7 @@ All routes below require a valid doctor session. Patient identifiers are random 
 
 | Endpoint | Methods / path | Variables and input |
 |---|---|---|
-| `clinical.patients` | GET `/patients` | `patients` (verified public_id and full_name), `search`, `page`, `has_next`; query `q` (max 100 chars), `page` (1-based, 25 rows). |
+| `clinical.patients` | GET `/patients` | `patients` (verified public_id, full_name and date_of_birth), `search`, `page`, `has_next`; query `q` (max 100 chars), `page` (1-based, 25 rows). |
 | `clinical.patient_create` | GET, POST `/patients/new` | `form`, `is_edit=False`; fields `full_name`, `date_of_birth` (ISO date), `csrf_token`. POST redirects to detail; invalid input returns 400 with form errors. |
 | `clinical.patient_detail` | GET `/patients/<patient_id>` | `patient` (verified copy: `public_id`, `full_name`, `date_of_birth`, `provenance`, `current_version_no`), `sections` (list of `(spec, entries)` in fixed order vital, medication, allergy, problem, encounter, note), `withheld` (int; > 0 means entries were withheld by integrity verification and the page must not look complete). Deleted patients return 404. |
 | `clinical.patient_edit` | GET, POST `/patients/<patient_id>/edit` | `form`, `is_edit=True`; fields as create plus `expected_version_no`; a stale version returns 409. |
@@ -107,3 +107,7 @@ Hooks: `data-aura-intelligence-link`, `data-aura-ai-provider` + `data-available`
 Loading state: generation is a normal form POST (no JavaScript). The page waits for the response; FakeProvider responds immediately, and external calls take up to 20 s.
 
 Patient sharing is out of scope. The templates are functional minimal pages using the existing design system; visual polish may change markup but must keep the field names, endpoints, variables and `data-aura-*` hooks above, keep autoescaping, and must never show an empty state as "none recorded" while `withheld` is non-zero.
+
+### Interface hooks added in the clinical UI pass (December 2026)
+
+`data-aura-patient-directory` (directory card), `data-aura-patient-row` (each patient row), `data-aura-patient-form` (create/edit form), `data-aura-delete-confirm="patient|entry|image"` (confirmation pages). Templates may set `crumbs = [(label, href or None), …]` to fill the top-bar breadcrumb trail (`layouts/workspace.html`). `intelligence_available` is a global template variable (true only when the `intelligence` blueprint is registered); every Intelligence link in the workspace and on the public site is conditional on it. Patient-level pages (record, timeline, vital trends, Intelligence) share `clinical/_patient.html::patient_header(patient, active)`, which keeps the `data-aura-timeline-link`, `data-aura-vitals-link` and `data-aura-intelligence-link` hooks.

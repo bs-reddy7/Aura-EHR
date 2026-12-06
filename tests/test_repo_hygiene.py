@@ -18,6 +18,7 @@ IGNORED = [
     "instance/aura.db-wal",
     "aura.sqlite3",
     "instance/mail_outbox/reset.eml",
+    "instance/demo_inbox/port-5077_install-0123abcd/confirmation.txt",
     "instance/uploads/store/abc.png",
     "keys/session.key",
     "secrets/record.key",
