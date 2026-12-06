@@ -2,19 +2,150 @@
 {% from "components/ui.html" import icon, pill %}
 {% block title %}Secure, physician-first health records{% endblock %}
 
+{# Page-scoped assets (Home only), loaded through existing layout blocks; no shared layout edits. #}
+{% block vendor_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/home-heart.js') }}"></script>{% endblock %}
+
 {% block content %}
-<section class="aura-hero">
+{# Decorative 3D heart (BodyParts3D, CC BY-SA 2.1 JP): fixed behind the page, beats as you scroll. #}
+<canvas class="aura-heart-canvas" data-heart-canvas aria-hidden="true"
+        data-model-json="{{ url_for('static', filename='img/anatomy/heart.json') }}"
+        data-model-bin="{{ url_for('static', filename='img/anatomy/heart.bin') }}"></canvas>
+
+<div class="aura-heart-content">
+<section class="aura-hero aura-hero-heart" data-heart-hero>
   <div class="container-xl">
-    <div class="aura-kicker">{{ pill("University Health Informatics project", "accent", dot=True) }}</div>
-    <h1>Health records built around the physician.</h1>
-    <p class="lead">
-      AURA is a locally hosted electronic health record that combines clear clinical workflows,
-      physician-reviewed AI assistance and cryptographic record integrity — designed to keep each
-      doctor's patients strictly their own.
-    </p>
-    <div class="aura-hero-actions">
-      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Register as a doctor {{ icon("arrow-right") }}</a>
-      <a class="btn btn-outline btn-lg" href="{{ url_for('public.about_ehr') }}">What is an EHR?</a>
+    <div class="row">
+      <div class="col-lg-7 col-xl-6">
+        <div class="aura-kicker">{{ pill("University Health Informatics project", "accent", dot=True) }}</div>
+        <h1>Health records built around the physician.</h1>
+        <p class="lead">
+          AURA is a locally hosted electronic health record that combines clear clinical workflows,
+          physician-reviewed AI assistance and cryptographic record integrity — designed to keep each
+          doctor's patients strictly their own.
+        </p>
+        <div class="aura-hero-actions">
+          <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Register as a doctor {{ icon("arrow-right") }}</a>
+          <a class="btn btn-outline btn-lg" href="{{ url_for('public.about_ehr') }}">What is an EHR?</a>
+        </div>
+        <ul class="aura-hero-facts" aria-label="Project facts">
+          <li>{{ icon("server") }}Runs locally</li>
+          <li>{{ icon("user-shield") }}One doctor, own patients</li>
+          <li>{{ icon("flask") }}Synthetic data only</li>
+        </ul>
+        <p class="aura-heart-hint" aria-hidden="true">{{ icon("heartbeat") }}Scroll — the heart beats with you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="aura-section" aria-labelledby="preview-title">
+  <div class="container-xl">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-5">
+        <div class="aura-eyebrow">A look inside</div>
+        <h2 id="preview-title">One calm workspace per patient.</h2>
+        <p class="mt-3 aura-muted-text">Overview, timeline and AI briefing side by side — designed so the record stays readable under time pressure. Try the tabs: this is a fictional preview with synthetic data.</p>
+      </div>
+      <div class="col-lg-7">
+        <figure class="aura-product-preview mb-0">
+          <div class="aura-pp-window">
+            <div class="aura-pp-chrome">
+              <span class="aura-pp-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span class="aura-pp-chrome-title">AURA · Patient workspace</span>
+              {{ pill("Fictional preview", "warning") }}
+            </div>
+            <div class="aura-pp-body">
+              <div class="aura-pp-rail" aria-hidden="true">
+                <span class="is-active">{{ icon("layout-dashboard") }}</span>
+                <span>{{ icon("users") }}</span>
+                <span>{{ icon("sparkles") }}</span>
+                <span>{{ icon("shield-check") }}</span>
+              </div>
+              <div class="aura-pp-main">
+                <div class="aura-pp-patient">
+                  <span class="aura-pp-avatar" aria-hidden="true">AM</span>
+                  <div>
+                    <div class="aura-pp-name">Alex Morgan</div>
+                    <div class="aura-pp-meta">Synthetic patient · 54 y · SYN-0042</div>
+                  </div>
+                </div>
+
+                <ul class="nav aura-pp-tabs" role="tablist" aria-label="Preview sections">
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="pp-tab-overview" data-bs-toggle="tab" data-bs-target="#pp-overview" type="button" role="tab" aria-controls="pp-overview" aria-selected="true">Overview</button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="pp-tab-timeline" data-bs-toggle="tab" data-bs-target="#pp-timeline" type="button" role="tab" aria-controls="pp-timeline" aria-selected="false" tabindex="-1">Timeline</button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="pp-tab-briefing" data-bs-toggle="tab" data-bs-target="#pp-briefing" type="button" role="tab" aria-controls="pp-briefing" aria-selected="false" tabindex="-1">AI briefing</button>
+                  </li>
+                </ul>
+
+                <div class="tab-content">
+                  <div class="tab-pane fade show active" id="pp-overview" role="tabpanel" aria-labelledby="pp-tab-overview" tabindex="0">
+                    <div class="aura-pp-vitals">
+                      <div class="aura-pp-vital">
+                        <span class="aura-pp-label">Blood pressure</span>
+                        <span class="aura-pp-value">128/82 <small>mmHg</small></span>
+                        <svg class="aura-pp-spark" viewBox="0 0 100 28" aria-hidden="true" focusable="false"><polyline points="0,18 14,15 28,19 42,12 56,14 70,9 84,11 100,7"/></svg>
+                      </div>
+                      <div class="aura-pp-vital">
+                        <span class="aura-pp-label">Heart rate</span>
+                        <span class="aura-pp-value">72 <small>bpm</small></span>
+                        <svg class="aura-pp-spark" viewBox="0 0 100 28" aria-hidden="true" focusable="false"><polyline points="0,14 14,16 28,11 42,15 56,13 70,17 84,12 100,14"/></svg>
+                      </div>
+                      <div class="aura-pp-vital">
+                        <span class="aura-pp-label">HbA1c</span>
+                        <span class="aura-pp-value">6.1 <small>%</small></span>
+                        <svg class="aura-pp-spark" viewBox="0 0 100 28" aria-hidden="true" focusable="false"><polyline points="0,6 14,8 28,10 42,11 56,14 70,15 84,18 100,19"/></svg>
+                      </div>
+                    </div>
+                    <div class="aura-pp-row">
+                      <span>{{ icon("pill") }} Amlodipine 5 mg · once daily</span>
+                      <span class="aura-pp-tag">Active</span>
+                    </div>
+                    <div class="aura-pp-row">
+                      <span>{{ icon("alert-triangle") }} Penicillin allergy</span>
+                      <span class="aura-pp-tag aura-pp-tag-warn">Allergy</span>
+                    </div>
+                  </div>
+
+                  <div class="tab-pane fade" id="pp-timeline" role="tabpanel" aria-labelledby="pp-tab-timeline" tabindex="0">
+                    <ol class="aura-pp-timeline">
+                      <li><span class="aura-pp-when">Nov 2026</span><span>Follow-up visit · blood pressure review</span></li>
+                      <li><span class="aura-pp-when">Oct 2026</span><span>Lab result · lipid panel</span></li>
+                      <li><span class="aura-pp-when">Sep 2026</span><span>Medication started · amlodipine 5 mg</span></li>
+                      <li><span class="aura-pp-when">Aug 2026</span><span>Image added · chest X-ray (synthetic)</span></li>
+                    </ol>
+                  </div>
+
+                  <div class="tab-pane fade" id="pp-briefing" role="tabpanel" aria-labelledby="pp-tab-briefing" tabindex="0">
+                    <div class="aura-pp-briefing">
+                      <div class="aura-pp-briefing-head">{{ icon("sparkles") }} Planned briefing format</div>
+                      <p>Mock layout only — not real AI output. Briefings will summarise the record, cite their sources and stay a draft until the physician approves them.</p>
+                      <div class="aura-pp-cites" aria-label="Example citation chips">
+                        <span>Visit · Nov 2026</span><span>Lab · Oct 2026</span>
+                      </div>
+                      <div class="aura-pp-actions">
+                        <button type="button" class="btn btn-sm btn-primary" disabled>Approve</button>
+                        <button type="button" class="btn btn-sm btn-outline" disabled>Reject</button>
+                        <span class="aura-pp-note">Disabled in preview</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="aura-pp-footer">
+                  {{ icon("shield-check") }}<span>Integrity status will appear here once verification is implemented.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="aura-pp-caption">Fictional interface preview. Every name and value is synthetic; nothing here is connected to a database.</figcaption>
+        </figure>
+      </div>
     </div>
   </div>
 </section>
@@ -33,6 +164,7 @@
           <div class="aura-feature-icon">{{ icon("stethoscope") }}</div>
           <h3>AURA Clinical</h3>
           <p>Patient records, encounters, medications, allergies, medical images, a longitudinal timeline and health trends — scoped to the treating doctor.</p>
+          <div class="mt-3">{{ pill("In development", "neutral") }}</div>
         </div></article>
       </div>
       <div class="col-md-4">
@@ -40,6 +172,7 @@
           <div class="aura-feature-icon">{{ icon("sparkles") }}</div>
           <h3>AURA Intelligence</h3>
           <p>Patient briefings, record-grounded questions and documentation drafts. Every output is untrusted until a physician reviews and approves it.</p>
+          <div class="mt-3">{{ pill("Planned · optional", "neutral") }}</div>
         </div></article>
       </div>
       <div class="col-md-4">
@@ -47,6 +180,7 @@
           <div class="aura-feature-icon">{{ icon("shield-check") }}</div>
           <h3>AURA Sentinel</h3>
           <p>Authenticated audit history, integrity verification of every record version and detection of unauthorised changes, deletion and rollback.</p>
+          <div class="mt-3">{{ pill("Planned", "neutral") }}</div>
         </div></article>
       </div>
     </div>
@@ -86,6 +220,8 @@
       </div>
       <a class="btn btn-outline" href="{{ url_for('public.about') }}">About the project</a>
     </div></div>
+    <p class="aura-model-credit">3D heart model derived from BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP. Illustration only.</p>
   </div>
 </section>
+</div>
 {% endblock %}

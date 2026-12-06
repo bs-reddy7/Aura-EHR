@@ -1,0 +1,138 @@
+/* =========================================================================
+   AURA landing page (ui/landing-page). Page-scoped; loaded only by public/home.html.
+   Builds on aura.css tokens. No inline styles (CSP style-src 'self').
+   Motion: the 3D heart (static/js/home-heart.js) beats and turns with scrolling under the
+   lead-approved animation exception; it is still under prefers-reduced-motion.
+   ========================================================================= */
+
+/* Local focus ring. The shared --aura-ring uses rgb(var(--aura-accent-rgb) / a), which expands to
+   invalid colour syntax (comma list + slash) and renders no ring; reported to the lead. */
+:root { --landing-ring: 0 0 0 2px var(--aura-bg), 0 0 0 4px color-mix(in srgb, var(--aura-accent) 60%, transparent); }
+
+/* ---------- 3D heart background ---------- */
+.aura-heart-canvas {
+  position: fixed; z-index: 0; pointer-events: none;
+  top: 60px; right: max(0px, calc((100vw - 1320px) / 2)); width: min(52vw, 760px); height: calc(100vh - 60px);
+  opacity: 0; transition: opacity 700ms var(--aura-ease);
+}
+/* Full strength beside the hero, then fades back to a quiet background behind content. */
+.aura-heart-canvas.is-ready { opacity: calc(1 - var(--heart-fade, 0) * 0.84); }
+[data-bs-theme="dark"] .aura-heart-canvas.is-ready { opacity: calc(0.92 - var(--heart-fade, 0) * 0.74); }
+.aura-heart-content { position: relative; z-index: 1; }
+.aura-heart-content .aura-section + .aura-section,
+.aura-heart-content .aura-section { border-top: 1px solid var(--aura-border); }
+.aura-heart-content .card { background: color-mix(in srgb, var(--aura-surface) 94%, transparent); }
+
+/* ---------- Hero ---------- */
+.aura-hero-heart { min-height: calc(100vh - 60px); display: flex; align-items: center; padding: 3rem 0; }
+.aura-hero-heart h1 { max-width: 15ch; }
+.aura-heart-hint { display: flex; align-items: center; gap: .375rem; margin: 2.5rem 0 0; font-size: .75rem; color: var(--aura-text-muted); }
+.aura-heart-hint .aura-icon { color: var(--aura-danger); width: 1rem; height: 1rem; }
+.aura-muted-text { color: var(--aura-text-secondary); }
+.aura-model-credit { margin: 1.25rem 0 0; font-size: .6875rem; color: var(--aura-text-muted); }
+.aura-hero-facts {
+  list-style: none; padding: 0; margin: 2rem 0 0;
+  display: flex; flex-wrap: wrap; gap: .5rem 1.25rem;
+  font-size: .8125rem; color: var(--aura-text-muted);
+}
+.aura-hero-facts li { display: inline-flex; align-items: center; gap: .375rem; }
+.aura-hero-facts .aura-icon { color: var(--aura-accent); width: 1rem; height: 1rem; }
+
+/* ---------- Fictional product preview ---------- */
+.aura-product-preview { position: relative; }
+.aura-pp-window {
+  border: 1px solid var(--aura-border); border-radius: var(--aura-radius-lg);
+  background: var(--aura-surface); box-shadow: var(--aura-shadow-lg); overflow: hidden;
+}
+.aura-pp-chrome {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .625rem .875rem; border-bottom: 1px solid var(--aura-border);
+  background: var(--aura-surface-muted); font-size: .75rem; color: var(--aura-text-muted);
+}
+.aura-pp-chrome-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aura-pp-dots { display: inline-flex; gap: .3rem; }
+.aura-pp-dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--aura-border-strong); }
+.aura-pp-body { display: flex; min-height: 340px; }
+.aura-pp-rail {
+  display: flex; flex-direction: column; gap: .375rem; padding: .75rem .5rem;
+  border-right: 1px solid var(--aura-border); color: var(--aura-text-muted);
+}
+.aura-pp-rail span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--aura-radius); }
+.aura-pp-rail span.is-active { background: var(--aura-accent-soft); color: var(--aura-accent-soft-fg); }
+.aura-pp-main { flex: 1; min-width: 0; padding: 1rem 1.125rem; display: flex; flex-direction: column; gap: .875rem; }
+.aura-pp-patient { display: flex; align-items: center; gap: .75rem; }
+.aura-pp-avatar {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--aura-accent-soft); color: var(--aura-accent-soft-fg); font-weight: 600; font-size: .8125rem;
+}
+.aura-pp-name { font-weight: 600; color: var(--aura-text); }
+.aura-pp-meta { font-size: .75rem; color: var(--aura-text-muted); }
+
+.aura-pp-tabs { gap: .25rem; border-bottom: 1px solid var(--aura-border); flex-wrap: nowrap; overflow-x: auto; }
+.aura-pp-tabs .nav-link {
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  padding: .5rem .625rem; margin-bottom: -1px; font-size: .8125rem; font-weight: 500;
+  color: var(--aura-text-muted); white-space: nowrap;
+}
+.aura-pp-tabs .nav-link:hover { color: var(--aura-text); }
+.aura-pp-tabs .nav-link.active { color: var(--aura-text); border-bottom-color: var(--aura-accent); }
+.aura-pp-tabs .nav-link:focus-visible { outline: none; box-shadow: var(--landing-ring) !important; border-radius: var(--aura-radius-sm); }
+.aura-product-preview .tab-pane:focus-visible { outline: none; box-shadow: var(--landing-ring) !important; border-radius: var(--aura-radius); }
+
+.aura-pp-vitals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .75rem; }
+.aura-pp-vital {
+  display: flex; flex-direction: column; gap: .125rem; padding: .625rem;
+  border: 1px solid var(--aura-border); border-radius: var(--aura-radius);
+}
+.aura-pp-label { font-size: .6875rem; color: var(--aura-text-muted); }
+.aura-pp-value { font-weight: 600; font-size: .9375rem; color: var(--aura-text); font-variant-numeric: tabular-nums; }
+.aura-pp-value small { font-weight: 400; font-size: .6875rem; color: var(--aura-text-muted); }
+.aura-pp-spark { width: 100%; height: 22px; margin-top: .25rem; }
+.aura-pp-spark polyline { fill: none; stroke: var(--aura-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.aura-pp-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .5rem 0; border-top: 1px solid var(--aura-border); font-size: .8125rem; color: var(--aura-text-secondary);
+}
+.aura-pp-row > span:first-child { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; }
+.aura-pp-row .aura-icon { width: 1rem; height: 1rem; color: var(--aura-text-muted); flex: none; }
+.aura-pp-tag { font-size: .6875rem; padding: .0625rem .5rem; border-radius: 999px; background: var(--aura-accent-soft); color: var(--aura-accent-soft-fg); white-space: nowrap; }
+.aura-pp-tag-warn { background: var(--aura-warning-soft); color: var(--aura-warning-soft-fg); }
+
+.aura-pp-timeline { list-style: none; margin: 0; padding: 0 0 0 .875rem; border-left: 1px solid var(--aura-border); display: grid; gap: .75rem; }
+.aura-pp-timeline li { position: relative; display: flex; flex-direction: column; font-size: .8125rem; color: var(--aura-text-secondary); }
+.aura-pp-timeline li::before {
+  content: ""; position: absolute; left: calc(-.875rem - 4px); top: .375rem;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--aura-accent); box-shadow: 0 0 0 3px var(--aura-surface);
+}
+.aura-pp-when { font-size: .6875rem; color: var(--aura-text-muted); }
+
+.aura-pp-briefing { border: 1px dashed var(--aura-border-strong); border-radius: var(--aura-radius); padding: .875rem; font-size: .8125rem; color: var(--aura-text-secondary); }
+.aura-pp-briefing p { margin: .375rem 0 .625rem; }
+.aura-pp-briefing-head { display: flex; align-items: center; gap: .375rem; font-weight: 600; color: var(--aura-text); }
+.aura-pp-briefing-head .aura-icon { color: var(--aura-accent); width: 1rem; height: 1rem; }
+.aura-pp-cites { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: .75rem; }
+.aura-pp-cites span { font-size: .6875rem; padding: .125rem .5rem; border: 1px solid var(--aura-border); border-radius: 999px; color: var(--aura-text-muted); }
+.aura-pp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.aura-pp-note { font-size: .6875rem; color: var(--aura-text-muted); }
+
+.aura-pp-footer {
+  margin-top: auto; display: flex; align-items: center; gap: .5rem; padding-top: .75rem;
+  border-top: 1px solid var(--aura-border); font-size: .75rem; color: var(--aura-text-muted);
+}
+.aura-pp-footer .aura-icon { width: 1rem; height: 1rem; flex: none; }
+.aura-pp-caption { margin-top: .75rem; font-size: .75rem; color: var(--aura-text-muted); text-align: center; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+  /* Phones/tablets: the heart sits behind the hero text as a quiet background. */
+  .aura-heart-canvas { width: 100vw; right: 0; }
+  /* Kept faint so the hero text above it keeps its contrast. */
+  .aura-heart-canvas.is-ready { opacity: calc(0.12 - var(--heart-fade, 0) * 0.04); }
+  [data-bs-theme="dark"] .aura-heart-canvas.is-ready { opacity: calc(0.2 - var(--heart-fade, 0) * 0.08); }
+  .aura-hero-heart { min-height: auto; padding: 3rem 0 4rem; }
+}
+@media (max-width: 575.98px) {
+  .aura-pp-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aura-pp-vital:last-child { display: none; }
+  .aura-pp-rail { display: none; }
+}
