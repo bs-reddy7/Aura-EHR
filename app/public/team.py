@@ -60,8 +60,8 @@ TEAM: tuple[TeamMember, ...] = (
         "role": "Authentication & User Management",
         "summary": "Registration, authentication, email verification and password recovery workflows.",
         "details": ("Registration", "Authentication", "Email verification", "Password recovery workflows"),
-        "portrait": None,  # photo not supplied yet (expected: member-03.jpg in app/static/team/)
-        "focus": (50, 30),
+        "portrait": "mehboob.jpeg",
+        "focus": (65, 30),
         "placeholder": False,
     },
     {

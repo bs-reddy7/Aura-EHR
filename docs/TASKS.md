@@ -110,7 +110,7 @@ Scope (project lead, 6 Dec): use GroqCloud open-weight models for the 7 Dec demo
 - Discrepancies with the supplied list:
   - files are `.jpeg`, not `.jpg`
   - Bashar's file is `beshar.jpeg`
-  - **no photo for member 3** (`member-03.jpg` missing), so the initials placeholder "MZ" is shown
+  - member 3's photo arrived later as `mehboob.jpeg` (added 6 Dec; crop point (65, 30)); all seven portraits are now shown
   - the name "mehboob zafar azeemi" is shown capitalised
   - `ram.jpeg` is 3024 × 4032 px (1.2 MB); it loads lazily but could be downsized
 
