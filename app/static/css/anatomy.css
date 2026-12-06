@@ -1,0 +1,121 @@
+/* =========================================================================
+   AURA About EHR: "Anatomy of a record" (ui/landing-page). Page-scoped.
+   The 3D body is drawn by static/js/about-anatomy.js into a canvas. Longer, scroll-linked
+   motion is used here under the lead-approved animation exception; reduced motion is honoured.
+   No inline styles (CSP style-src 'self').
+   ========================================================================= */
+
+/* Local focus ring. The shared --aura-ring uses rgb(var(--aura-accent-rgb) / a), which expands to
+   invalid colour syntax and renders no ring (reported to the lead). The shared rule is !important. */
+:root { --anatomy-ring: 0 0 0 2px var(--aura-bg), 0 0 0 4px color-mix(in srgb, var(--aura-accent) 60%, transparent); }
+
+.aura-anatomy { padding: 4.5rem 0 3rem; border-top: 1px solid var(--aura-border); }
+.aura-anatomy-intro { color: var(--aura-text-muted); margin: .5rem 0 0; max-width: 60ch; }
+.aura-anatomy-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 3rem; }
+
+/* ---------- Sticky stage with the 3D canvas ---------- */
+.aura-anatomy-stage {
+  position: sticky; top: 60px; height: calc(100vh - 60px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+}
+.aura-anatomy-figure { position: relative; width: 100%; height: min(74vh, 720px); }
+.aura-anatomy-figure::after {  /* floor shadow */
+  content: ""; position: absolute; left: 34%; right: 34%; bottom: 0; height: 2.5%;
+  border-radius: 50%; background: rgb(0 0 0 / 0.1); filter: blur(6px);
+}
+[data-bs-theme="dark"] .aura-anatomy-figure::after { background: rgb(0 0 0 / 0.6); }
+.aura-anatomy-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 600ms var(--aura-ease); }
+.aura-anatomy-figure.is-ready .aura-anatomy-canvas { opacity: 1; }
+
+.aura-anatomy-status {
+  position: absolute; inset: 0; margin: 0; display: none; align-items: center; justify-content: center;
+  padding: 1.5rem; text-align: center; font-size: .8125rem; color: var(--aura-text-muted);
+}
+.is-enhanced .aura-anatomy-figure:not(.is-ready):not(.is-unavailable) .aura-anatomy-loading { display: flex; }
+.aura-anatomy-figure.is-unavailable .aura-anatomy-fallback { display: flex; }
+.aura-anatomy-figure.is-unavailable::after,
+.aura-anatomy-figure.is-unavailable .aura-anatomy-scan { display: none; }
+.aura-anatomy-loading::before {
+  content: ""; width: 14px; height: 14px; margin-right: .5rem; border-radius: 50%;
+  border: 2px solid var(--aura-border-strong); border-top-color: var(--aura-accent);
+  animation: aura-anatomy-spin 800ms linear infinite;
+}
+@keyframes aura-anatomy-spin { to { transform: rotate(360deg); } }
+/* Without JavaScript there is no stage to show; the text steps carry the content. */
+.aura-anatomy:not(.is-enhanced) .aura-anatomy-stage { display: none; }
+.aura-anatomy:not(.is-enhanced) .aura-anatomy-grid { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- Scan line (plays once per layer change) ---------- */
+.aura-anatomy-scan {
+  position: absolute; left: 18%; right: 18%; top: 0; height: 2px; pointer-events: none;
+  background: var(--aura-accent); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--aura-accent) 55%, transparent);
+  border-radius: 2px; opacity: 0;
+}
+.aura-anatomy-scan.is-scanning { animation: aura-anatomy-scan 1100ms var(--aura-ease) 1; }
+@keyframes aura-anatomy-scan {
+  0%   { top: 2%;  opacity: 0; }
+  12%  { opacity: .9; }
+  85%  { opacity: .9; }
+  100% { top: 98%; opacity: 0; }
+}
+
+/* ---------- Legend ---------- */
+.aura-anatomy-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; }
+.aura-anatomy-legend button {
+  position: relative; display: inline-flex; align-items: center; gap: .375rem;
+  padding: .3125rem .625rem; border: 1px solid transparent; border-radius: 999px;
+  background: none; font: inherit; font-size: .75rem; font-weight: 500; color: var(--aura-text-muted);
+  cursor: pointer; transition: color 150ms, background-color 150ms;
+}
+.aura-anatomy-legend button:hover { color: var(--aura-text); background: var(--aura-surface-muted); }
+.aura-anatomy-legend button:focus-visible { outline: none; box-shadow: var(--anatomy-ring) !important; }
+.aura-anatomy-legend button[aria-current="step"] { color: var(--aura-accent-soft-fg); background: var(--aura-accent-soft); }
+.aura-anatomy-legend-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+.aura-anatomy-legend button.is-done .aura-anatomy-legend-dot,
+.aura-anatomy-legend button[aria-current="step"] .aura-anatomy-legend-dot { background: currentColor; }
+
+/* ---------- Steps ---------- */
+.aura-anatomy-step { min-height: 82vh; display: flex; align-items: center; padding: 2rem 0; scroll-margin-top: 80px; }
+.aura-anatomy:not(.is-enhanced) .aura-anatomy-step { min-height: 0; }
+.aura-anatomy-step:focus { outline: none; }
+.aura-anatomy-step:focus-visible .aura-anatomy-card { box-shadow: var(--anatomy-ring) !important; }
+.aura-anatomy-card {
+  width: 100%; padding: 1.75rem; border: 1px solid var(--aura-border); border-radius: var(--aura-radius-lg);
+  background: var(--aura-surface); box-shadow: var(--aura-shadow-sm);
+  transition: border-color 300ms var(--aura-ease), box-shadow 300ms var(--aura-ease);
+}
+.aura-anatomy-step.is-active .aura-anatomy-card { border-color: color-mix(in srgb, var(--aura-accent) 45%, var(--aura-border)); box-shadow: var(--aura-shadow-md); }
+.aura-anatomy-card-head { display: flex; align-items: center; gap: .875rem; margin-bottom: 1rem; }
+.aura-anatomy-card h3 { font-size: 1.25rem; line-height: 1.75rem; margin-bottom: .5rem; }
+.aura-anatomy-card p { color: var(--aura-text-secondary); }
+.aura-anatomy-in-aura {
+  display: flex; align-items: flex-start; gap: .625rem; margin: 1.25rem 0 0; padding-top: 1rem;
+  border-top: 1px solid var(--aura-border); font-size: .8125rem;
+}
+.aura-anatomy-in-aura .aura-pill { flex: none; }
+.aura-model-credit { margin: 1.5rem 0 0; font-size: .6875rem; color: var(--aura-text-muted); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+  .aura-anatomy-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .aura-anatomy-stage {
+    top: 60px; height: auto; z-index: 2; gap: .5rem; padding: .5rem 0;
+    background: var(--aura-bg); border-bottom: 1px solid var(--aura-border);
+  }
+  .aura-anatomy-figure { height: 36vh; }
+  .aura-anatomy-step { min-height: 70vh; padding: 1.5rem 0; scroll-margin-top: calc(60px + 36vh + 4rem); }
+}
+@media (max-width: 575.98px) {
+  .aura-anatomy-figure { height: 32vh; }
+  .aura-anatomy-legend button { padding: .25rem .5rem; }
+  .aura-anatomy-legend button:not([aria-current="step"]) .aura-anatomy-legend-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .aura-anatomy-card { padding: 1.25rem; }
+  .aura-anatomy-in-aura { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-anatomy-scan { display: none; }
+  .aura-anatomy-loading::before { animation: none; }
+}

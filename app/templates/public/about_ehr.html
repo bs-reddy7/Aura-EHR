@@ -1,6 +1,10 @@
 {% extends "layouts/public.html" %}
-{% from "components/ui.html" import icon %}
+{% from "components/ui.html" import icon, pill %}
 {% block title %}About electronic health records{% endblock %}
+
+{# Page-scoped assets (About EHR only), loaded through existing layout blocks; no shared layout edits. #}
+{% block vendor_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/anatomy.css') }}">{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/about-anatomy.js') }}"></script>{% endblock %}
 
 {% block content %}
 <section class="aura-section-tight">
@@ -15,6 +19,7 @@
           <a href="#risks">Risks and responsibilities</a>
           <a href="#standards">Standards</a>
           <a href="#aura">How AURA approaches it</a>
+          <a href="#anatomy-title">Anatomy of a record</a>
         </nav>
       </div>
       <article class="col-lg-9 aura-prose">
@@ -59,6 +64,99 @@
         </ul>
       </article>
     </div>
+  </div>
+</section>
+
+{% set layers = [
+  {
+    "name": "Skeleton", "icon": "file-text", "title": "Structure — the skeleton of the record.",
+    "lead": "Every EHR rests on a data model: who the patient is, which encounters happened and which problems are active. Standard terminologies such as ICD-10 and SNOMED CT give that frame a shape other systems can recognise.",
+    "points": ["Demographics, encounters and a problem list", "Coded diagnoses instead of free text alone", "A longitudinal record that grows over a lifetime"],
+    "aura": "AURA's patient record and versioned clinical entries are in development.",
+  },
+  {
+    "name": "Nerves", "icon": "activity", "title": "Information flow — the nerves.",
+    "lead": "Nerves carry signals between parts of the body. In healthcare, interoperability standards such as HL7 FHIR carry results, referrals and alerts between systems, and decision support raises signals for the clinician.",
+    "points": ["Data exchange between hospitals, labs and practices", "Alerts, reminders and clinical decision support", "Signals inform the clinician; they do not decide"],
+    "aura": "AURA runs locally and does not exchange data with other systems. Its optional AI briefings are planned, and every output needs physician approval.",
+  },
+  {
+    "name": "Organs", "icon": "heartbeat", "title": "Clinical content — the vital organs.",
+    "lead": "The organs are what keep the patient alive; the clinical content is what keeps the record useful. Medications, allergies, laboratory results, vital signs, images and notes are the parts clinicians rely on at the point of care.",
+    "points": ["Medications and allergies as structured data", "Vital signs and lab results that show trends over time", "Images and clinical notes attached to encounters"],
+    "aura": "AURA's clinical forms, image upload and vital-sign trends are in development.",
+  },
+  {
+    "name": "Muscles", "icon": "clipboard-list", "title": "Workflow — the muscles.",
+    "lead": "Muscles turn intention into movement. An EHR's workflows turn clinical decisions into action: documenting, ordering and reviewing. When the software fights the clinician, errors follow — usability is a safety property.",
+    "points": ["Documentation that fits the consultation", "Fast retrieval instead of hunting through screens", "Usability measured, not assumed"],
+    "aura": "AURA's clinical workflows and forms are in development.",
+  },
+  {
+    "name": "Skin", "icon": "lock", "title": "Protection — the skin.",
+    "lead": "Skin is the barrier that decides what gets in. An EHR must protect confidentiality, integrity and availability: only authorised clinicians see a patient, records cannot be silently changed, and the record is there when care is needed.",
+    "points": ["Access control: deny by default", "Audit trails of who viewed or changed what", "Integrity checks that detect tampering and rollback"],
+    "aura": "AURA's security baseline (CSP, CSRF) is in place; authentication, ownership enforcement and integrity verification are in development.",
+  },
+  {
+    "name": "Clinician", "icon": "stethoscope", "title": "People — the clinician who wears it.",
+    "lead": "Dress the body and you see who it is for. An EHR is only as good as its fit to the people who use it: clinicians working under time pressure, and patients who trust them with their most sensitive information.",
+    "points": ["Designed with clinicians, not only for them", "Accessible: keyboard, contrast and screen readers", "Patient trust treated as a design requirement"],
+    "aura": "AURA's usability will be evaluated with the System Usability Scale (SUS); results are not yet available.",
+  },
+] %}
+
+<section class="aura-anatomy" aria-labelledby="anatomy-title" data-anatomy-story>
+  <div class="container-xl">
+    <div class="row mb-4 mb-lg-0">
+      <div class="col-lg-8">
+        <div class="aura-eyebrow">Anatomy of a record</div>
+        <h2 id="anatomy-title">An EHR is built like a body.</h2>
+        <p class="aura-anatomy-intro">Scroll to build the figure layer by layer — skeleton, nerves, organs, muscles, skin and clothes — and see which part of an electronic health record each one stands for.</p>
+      </div>
+    </div>
+
+    <div class="aura-anatomy-grid">
+      <div class="aura-anatomy-stage">
+        <div class="aura-anatomy-figure" data-anatomy-figure>
+          <canvas class="aura-anatomy-canvas" data-anatomy-canvas aria-hidden="true"
+                  data-model-json="{{ url_for('static', filename='img/anatomy/body.json') }}"
+                  data-model-bin="{{ url_for('static', filename='img/anatomy/body.bin') }}"></canvas>
+          <span class="aura-anatomy-scan" aria-hidden="true"></span>
+          <p class="aura-anatomy-status aura-anatomy-loading" aria-hidden="true">Loading 3D model…</p>
+          <p class="aura-anatomy-status aura-anatomy-fallback">The 3D figure needs WebGL, which is not available in this browser. The layers are described alongside.</p>
+        </div>
+        <ol class="aura-anatomy-legend" aria-label="Layers">
+          {% for layer in layers %}
+          <li>
+            <button type="button" data-anatomy-goto="{{ loop.index0 }}"{% if loop.first %} aria-current="step"{% endif %}>
+              <span class="aura-anatomy-legend-dot" aria-hidden="true"></span><span class="aura-anatomy-legend-label">{{ layer.name }}</span>
+            </button>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+
+      <div class="aura-anatomy-steps">
+        {% for layer in layers %}
+        <article class="aura-anatomy-step{% if loop.first %} is-active{% endif %}" id="layer-{{ loop.index }}" data-anatomy-step="{{ loop.index0 }}" tabindex="-1" aria-labelledby="layer-{{ loop.index }}-title">
+          <div class="aura-anatomy-card">
+            <div class="aura-anatomy-card-head">
+              <span class="aura-feature-icon mb-0">{{ icon(layer.icon) }}</span>
+              <div class="aura-eyebrow mb-0">Layer {{ loop.index }} of {{ layers|length }} · {{ layer.name }}</div>
+            </div>
+            <h3 id="layer-{{ loop.index }}-title">{{ layer.title }}</h3>
+            <p>{{ layer.lead }}</p>
+            <ul class="aura-list">
+              {% for point in layer.points %}<li>{{ icon("check") }}<span>{{ point }}</span></li>{% endfor %}
+            </ul>
+            <p class="aura-anatomy-in-aura">{{ pill("In AURA", "accent") }}<span>{{ layer.aura }}</span></p>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="aura-model-credit">3D anatomy derived from BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP; the nervous system shown is central only (brain and spinal cord); clothing is generated. Simplified for illustration; not for clinical use.</p>
   </div>
 </section>
 {% endblock %}
