@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import icon, brand, nav_item, breadcrumbs %}
+{#- Authenticated application shell (real session required by the deny-by-default guard).
+    Pages may set `crumbs` = [(label, href or None), …] for the top-bar breadcrumb trail. -#}
+
+{% block brand %}{{ brand(url_for("clinical.dashboard"), sub="Clinical") }}{% endblock %}
+
+{% block sidebar_nav %}
+{% set _ep = request.endpoint or "" %}
+<div class="aura-sidebar-cta">
+  <a class="btn btn-primary" href="{{ url_for('clinical.patient_create') }}" title="New patient">{{ icon("user-plus") }}<span class="aura-label">New patient</span></a>
+</div>
+<div class="aura-nav-label">Workspace</div>
+{{ nav_item("Overview", "layout-dashboard", url_for("clinical.dashboard"), active=(_ep == "clinical.dashboard")) }}
+{{ nav_item("Patients", "users", url_for("clinical.patients"), active=(_ep.startswith("clinical.") and _ep != "clinical.dashboard")) }}
+<div class="aura-nav-label">AURA</div>
+{% if intelligence_available %}
+{{ nav_item("AURA Intelligence", "sparkles", url_for("intelligence.drafts_overview"), active=_ep.startswith("intelligence.")) }}
+{% endif %}
+{{ nav_item("AURA Sentinel", "shield-check", url_for("sentinel.overview"), active=_ep.startswith("sentinel.")) }}
+<div class="aura-nav-label">Account</div>
+{{ nav_item("Profile", "user", url_for("account.profile"), active=(_ep == "account.profile")) }}
+{{ nav_item("Sessions & activity", "fingerprint", url_for("account.sessions"), active=(_ep == "account.sessions")) }}
+{{ nav_item("Password", "key", url_for("account.change_password"), active=(_ep == "account.change_password")) }}
+{% endblock %}
+
+{% block sidebar_foot %}
+<a class="aura-nav-item" href="{{ url_for('public.home') }}" title="Public site">{{ icon("home") }}<span class="aura-label">Public site</span></a>
+<p class="aura-sidebar-note mt-2 mb-0 px-2">AURA v{{ aura_version }} · synthetic data only</p>
+{% endblock %}
+
+{% block topbar_title %}
+{% if false %}{% block page_title %}{% endblock %}{% endif %}
+{% if crumbs is defined %}
+  {{ breadcrumbs(crumbs) }}
+{% else %}
+  {{ breadcrumbs([("Workspace", url_for("clinical.dashboard")), (self.page_title(), None)]) }}
+{% endif %}
+{% endblock %}
+
+{% block account_menu %}
+<div class="px-2 py-2">
+  <div class="fw-semibold text-body">{{ current_doctor.full_name }}</div>
+  <div class="small text-muted">@{{ current_doctor.username }}</div>
+</div>
+<div class="dropdown-divider"></div>
+<a class="dropdown-item" href="{{ url_for('account.profile') }}">{{ icon("user") }} Profile</a>
+<a class="dropdown-item" href="{{ url_for('account.sessions') }}">{{ icon("fingerprint") }} Sessions & activity</a>
+<a class="dropdown-item" href="{{ url_for('account.change_password') }}">{{ icon("key") }} Change password</a>
+<div class="dropdown-divider"></div>
+<form method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="dropdown-item">{{ icon("logout") }} Sign out</button>
+</form>
+{% endblock %}

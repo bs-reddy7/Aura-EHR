@@ -1,0 +1,19 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Link not valid{% endblock %}
+
+{% block content %}
+<div class="aura-auth">
+  <div class="card aura-auth-card"><div class="card-body text-center">
+    <div class="aura-empty-icon mx-auto">{{ icon("alert-circle") }}</div>
+    <h1 class="mt-3">This link is not valid</h1>
+    <p class="aura-auth-sub">The link has expired, has already been used, was replaced by a newer link, or is incorrect.</p>
+    {% if purpose == "reset" %}
+      <a class="btn btn-primary w-100" href="{{ url_for('auth.forgot_password') }}">Request a new reset link</a>
+    {% else %}
+      <a class="btn btn-primary w-100" href="{{ url_for('auth.resend_confirmation') }}">Request a new confirmation link</a>
+    {% endif %}
+    <p class="aura-auth-foot"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+  </div></div>
+</div>
+{% endblock %}

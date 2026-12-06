@@ -1,0 +1,23 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, page_header, pill %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id))]
+   + ([("Image history", None)] if image.is_deleted else [(image.caption or "Medical image", url_for("clinical.image_detail", patient_id=patient.public_id, image_id=image.public_id)), ("Version history", None)]) %}
+{% block title %}Image history{% endblock %}{% block page_title %}Image history{% endblock %}
+{% block content %}
+{% call page_header("Image history", patient.full_name ~ " · " ~ history | length ~ " authenticated version" ~ ("s" if history | length != 1 else ""), eyebrow="Medical images") %}
+  {% if not image.is_deleted %}<a class="btn btn-outline" href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=image.public_id) }}">{{ icon("arrow-left") }}Back to image</a>{% endif %}
+  <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Back to patient</a>
+{% endcall %}
+<section class="card">
+  <div class="card-body pb-0"><p class="small text-muted mb-0">Image bytes are immutable: every version below refers to the same stored file (SHA-256 <code>{{ image.sha256 }}</code>, {{ image.width }} × {{ image.height }} px).</p></div>
+  <div class="table-responsive"><table class="aura-table mt-3">
+    <thead><tr><th scope="col">Version</th><th scope="col">Time (UTC)</th><th scope="col">Action</th><th scope="col">Caption</th></tr></thead>
+    <tbody>
+    {% for item in history %}
+      <tr data-aura-version="{{ item.version_no }}"><td class="num">{{ item.version_no }}</td><td class="num">{{ item.created_at }}</td>
+        <td>{{ item.action }}{% if item.is_deleted %} {{ pill("Deleted", "warning") }}{% endif %}</td><td>{{ item.caption or "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

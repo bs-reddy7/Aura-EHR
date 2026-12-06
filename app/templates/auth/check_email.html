@@ -1,0 +1,32 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Check your email{% endblock %}
+
+{% block content %}
+<div class="aura-auth">
+  <div class="card aura-auth-card"><div class="card-body text-center">
+    <div class="aura-empty-icon mx-auto">{{ icon("mail") }}</div>
+    <h1 class="mt-3">Check your email</h1>
+    {% if purpose == "registration" %}
+      <p class="aura-auth-sub">If the details can be used, we have sent a confirmation link to the email address you entered. Confirm it before your first sign-in. The link expires in 24 hours.</p>
+    {% elif purpose == "reset" %}
+      <p class="aura-auth-sub">If a confirmed account uses that address, we have sent a password reset link. It can be used once and expires in 30 minutes.</p>
+    {% else %}
+      <p class="aura-auth-sub">If an unconfirmed account uses that address, we have sent a new confirmation link. Earlier links no longer work.</p>
+    {% endif %}
+    {% if demo_inbox_location %}
+    <div class="alert alert-info text-start small mt-3 mb-0" data-aura-demo-inbox>
+      <strong>Local development:</strong> email is not sent. If a link was generated, it is saved as a text file in
+      <code>{{ demo_inbox_location }}</code> on the computer running AURA. Open the newest <code>.txt</code> file and
+      Ctrl+click the link, or run <code>.\start-demo.ps1 -OpenLink</code> in a second terminal.
+      The link still expires, works once, and needs the button on the page it opens.
+      No confirmation link is created when the username or email address already belongs to an account,
+      so use a new username and a new (fictional) email address for each doctor you register.
+    </div>
+    {% else %}
+    <p class="small text-muted mb-0">Local installations deliver email to the server's private outbox folder (see README).</p>
+    {% endif %}
+    <p class="aura-auth-foot"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+  </div></div>
+</div>
+{% endblock %}

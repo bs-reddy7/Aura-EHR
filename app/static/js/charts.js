@@ -1,6 +1,8 @@
 /* Chart.js rendering for <canvas data-aura-chart="<json-script-id>">.
    Data comes from a non-executable <script type="application/json"> block (CSP-safe).
-   Colours are read from AURA CSS tokens and refreshed on theme change. */
+   Colours are read from AURA CSS tokens and refreshed on theme change.
+   Clinical data: straight segments between recorded points (no smoothing that could suggest
+   intermediate values); null values are gaps (spanGaps: false), never zero. */
 (function () {
   "use strict";
   if (typeof window.Chart !== "function") { return; }
@@ -32,7 +34,8 @@
             backgroundColor: palette[i % palette.length],
             borderWidth: 2,
             pointRadius: 3,
-            tension: 0.3
+            tension: 0,
+            spanGaps: false
           };
         })
       },

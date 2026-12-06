@@ -1,0 +1,33 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, page_header, pill %}
+{% from "clinical/_entry_macros.html" import multiline %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), (entry.title, None)] %}
+{% block title %}{{ entry.spec.singular | capitalize }}{% endblock %}{% block page_title %}{{ entry.spec.singular | capitalize }}{% endblock %}
+{% block content %}
+{% call page_header(entry.title, patient.full_name ~ " · " ~ entry.spec.date_label | lower ~ " " ~ entry.effective_date, eyebrow=entry.spec.label) %}
+  <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">{{ icon("arrow-left") }}Back to patient</a>
+  <a class="btn btn-primary" href="{{ url_for('clinical.entry_edit', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ icon("pencil") }}Edit</a>
+{% endcall %}
+<div class="aura-record-layout">
+  <section class="card">
+    <header class="card-header"><h2 class="card-title">{{ entry.spec.singular | capitalize }}</h2></header>
+    <div class="card-body pt-1 pb-1">
+      <dl class="aura-dl-rows">
+        {% for label, value in entry.rows %}<div><dt>{{ label }}</dt><dd>{{ multiline(value) }}</dd></div>{% endfor %}
+      </dl>
+    </div>
+  </section>
+  <aside class="d-grid gap-3">
+    <section class="card"><div class="card-body d-grid gap-3">
+      {% if entry.provenance == 'curated-demo-v1' %}<div>{{ pill("Synthetic demonstration record", "neutral") }}</div>
+      {% elif entry.provenance == 'ai-assisted' %}<div data-aura-ai-assisted>{{ pill("AI-assisted documentation, approved by physician", "warning") }}</div>{% endif %}
+      <div class="aura-verified">{{ icon("shield-check") }}<span>Integrity verified: authenticated version {{ entry.current_version_no }}, bound to this patient and to your account.</span></div>
+      <div class="aura-side-actions">
+        <a class="btn btn-outline" href="{{ url_for('clinical.entry_edit', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ icon("pencil") }}Edit {{ entry.spec.singular }}</a>
+        <a class="btn btn-outline" href="{{ url_for('clinical.entry_history', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ icon("history") }}Version history</a>
+        <a class="btn btn-danger-ghost" href="{{ url_for('clinical.entry_delete_confirmation', patient_id=patient.public_id, entry_id=entry.public_id) }}">{{ icon("trash") }}Delete {{ entry.spec.singular }}</a>
+      </div>
+    </div></section>
+  </aside>
+</div>
+{% endblock %}

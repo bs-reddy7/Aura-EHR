@@ -70,7 +70,10 @@ def test_vendor_manifest_matches_files():
         assert hashlib.sha256((VENDOR / rel).read_bytes()).hexdigest() == digest, rel
 
 
-@pytest.mark.parametrize("folder", ["tabler-1.8.1", "chartjs-4.6.2", "flatpickr-4.6.13", "inter-5.3.0", "tabler-icons-3.55.0"])
+@pytest.mark.parametrize("folder", [
+    "tabler-1.8.1", "chartjs-4.6.2", "flatpickr-4.6.13", "inter-5.3.0", "tabler-icons-3.55.0",
+    "gsap-3.15.1", "lenis-1.3.30", "manrope-5.3.0", "instrument-serif-5.3.0", "bodyparts3d-4.0",
+])
 def test_vendor_licences_present(folder):
     assert any(p.name.upper().startswith("LICENSE") for p in (VENDOR / folder).iterdir())
 

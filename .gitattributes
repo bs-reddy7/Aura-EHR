@@ -3,3 +3,7 @@ app/static/vendor/** -text -diff
 # Fonts and images are binary.
 *.woff2 binary
 *.png binary
+# Generated bundle (frontend/heart, esbuild): byte-exact build output, never convert or diff.
+app/static/js/heart-stage.js -text -diff
+*.glb binary
+*.webp binary

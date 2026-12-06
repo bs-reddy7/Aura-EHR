@@ -1,0 +1,30 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, page_header, pill %}
+{% from "clinical/_image_macros.html" import image_meta %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), (image.caption or "Medical image", None)] %}
+{% block title %}Medical image{% endblock %}{% block page_title %}Medical image{% endblock %}
+{% block content %}
+{% call page_header(image.caption or "Medical image", patient.full_name, eyebrow="Medical images") %}
+  <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}#section-images">{{ icon("arrow-left") }}Back to patient</a>
+  <a class="btn btn-primary" href="{{ url_for('clinical.image_edit', patient_id=patient.public_id, image_id=image.public_id) }}">{{ icon("pencil") }}Edit caption</a>
+{% endcall %}
+<div class="aura-record-layout">
+  <section class="card"><div class="card-body">
+    <div class="aura-viewer">
+      <img src="{{ url_for('clinical.image_file', patient_id=patient.public_id, image_id=image.public_id) }}" alt="{{ image.caption or 'Medical image' }}" width="{{ image.width }}" height="{{ image.height }}" data-aura-image="{{ image.public_id }}">
+    </div>
+  </div></section>
+  <aside class="d-grid gap-3">
+    <section class="card"><header class="card-header"><h2 class="card-title">Image details</h2></header><div class="card-body d-grid gap-3">
+      {% if image.provenance != 'user' %}<div>{{ pill("Synthetic demonstration record", "neutral") }}</div>{% endif %}
+      {{ image_meta(image) }}
+      <div class="aura-verified">{{ icon("shield-check") }}<span>Integrity verified: signed manifest version {{ image.current_version_no }} and the stored bytes (SHA-256) match.</span></div>
+      <div class="aura-side-actions">
+        <a class="btn btn-outline" href="{{ url_for('clinical.image_edit', patient_id=patient.public_id, image_id=image.public_id) }}">{{ icon("pencil") }}Edit caption</a>
+        <a class="btn btn-outline" href="{{ url_for('clinical.image_history', patient_id=patient.public_id, image_id=image.public_id) }}">{{ icon("history") }}Version history</a>
+        <a class="btn btn-danger-ghost" href="{{ url_for('clinical.image_delete_confirmation', patient_id=patient.public_id, image_id=image.public_id) }}">{{ icon("trash") }}Delete image</a>
+      </div>
+    </div></section>
+  </aside>
+</div>
+{% endblock %}

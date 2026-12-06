@@ -1,16 +1,14 @@
 """Deny-by-default endpoint policy.
 
-Every endpoint requires an authenticated session unless it is explicitly listed in
-PUBLIC_ENDPOINTS. Development preview endpoints are reachable only while the
-development-only preview blueprint is registered (never in assessment).
-
-Milestone 1 has no authentication yet, therefore every non-public endpoint is denied.
-Milestone 2 replaces ``_is_authenticated`` with the server-side session check.
+Every endpoint requires an authenticated server-side session (``g.user``, set by
+app.security.sessions) unless it is explicitly listed in PUBLIC_ENDPOINTS. Development
+preview endpoints are reachable only while the development-only preview blueprint is
+registered (never in assessment).
 """
 
 from __future__ import annotations
 
-from flask import Flask, abort, redirect, request, url_for
+from flask import Flask, abort, g, redirect, request, url_for
 
 PUBLIC_ENDPOINTS: frozenset[str] = frozenset(
     {
@@ -20,7 +18,13 @@ PUBLIC_ENDPOINTS: frozenset[str] = frozenset(
         "public.about",
         "auth.login",
         "auth.register",
+        "auth.registered",
+        "auth.confirm_email_form",
+        "auth.confirm_email",
+        "auth.resend_confirmation",
         "auth.forgot_password",
+        "auth.reset_password_form",
+        "auth.reset_password",
     }
 )
 
@@ -34,8 +38,7 @@ def is_public_endpoint(endpoint: str, dev_preview_enabled: bool) -> bool:
 
 
 def _is_authenticated() -> bool:
-    # Authentication is implemented in Milestone 2. Until then nobody is authenticated.
-    return False
+    return g.get("user") is not None and g.get("auth_session") is not None
 
 
 def register_access_guard(app: Flask) -> None:
@@ -49,5 +52,5 @@ def register_access_guard(app: Flask) -> None:
         if _is_authenticated():
             return None
         if request.method in ("GET", "HEAD"):
-            return redirect(url_for("auth.login"))
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
         abort(401)

@@ -1,0 +1,76 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, page_header, field, select_field, radio_cards, switch, alert %}
+{% from "clinical/_patient.html" import ENTRY_ICONS %}
+{% set heading = ('Edit ' if entry else 'New ') ~ spec.singular %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id))]
+   + ([(entry.title, url_for("clinical.entry_detail", patient_id=patient.public_id, entry_id=entry.public_id)), ("Edit", None)] if entry else [(heading | capitalize, None)]) %}
+{% block title %}{{ heading | capitalize }}{% endblock %}{% block page_title %}{{ heading | capitalize }}{% endblock %}
+{% block vendor_css %}{% if spec.date_widget == 'flatpickr' %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.css') }}">{% endif %}{% endblock %}
+{% block vendor_js %}{% if spec.date_widget == 'flatpickr' %}<script src="{{ url_for('static', filename='vendor/flatpickr-4.6.13/flatpickr.min.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if spec.date_widget == 'flatpickr' %}<script src="{{ url_for('static', filename='js/datepicker.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+{{ page_header(heading | capitalize, patient.full_name ~ " · born " ~ patient.date_of_birth, eyebrow=spec.label) }}
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="card aura-form-card">
+      <div class="card-body">
+        {% for message in general_errors %}<div class="mb-3">{{ alert("danger", "Check the entry", message) }}</div>{% endfor %}
+        {% if form.errors and not general_errors %}<div class="mb-3">{{ alert("danger", "Check the highlighted fields", "The " ~ spec.singular ~ " was not saved.") }}</div>{% endif %}
+        <form method="post" novalidate data-aura-entry-form="{{ spec.key }}">
+          {{ form.hidden_tag() }}
+          <p class="aura-req-note"><span class="aura-req" aria-hidden="true">*</span> Required field</p>
+
+          <div class="aura-form-section">
+            <h2 class="aura-form-section-title">Date</h2>
+            {% if spec.date_widget == 'flatpickr' %}
+              {{ field(form.effective_date, help="JavaScript date picker (Flatpickr): choose a date, or type it as YYYY-MM-DD. Not in the future.", required=True,
+                       extra={"data-aura-datepicker": "", "data-max-date": today, "data-min-date": patient.date_of_birth, "autocomplete": "off", "placeholder": "YYYY-MM-DD"}) }}
+            {% else %}
+              {{ field(form.effective_date, type="date", help="Not before the date of birth and not in the future.", required=True, extra={"max": today, "min": patient.date_of_birth}) }}
+            {% endif %}
+          </div>
+
+          <div class="aura-form-section">
+            <h2 class="aura-form-section-title">{{ "Measurements" if spec.key == 'vital' else "Details" }}</h2>
+            {% if spec.key == 'vital' %}<p class="aura-form-section-desc">Enter at least one measurement. Leave a field empty if it was not measured — it is stored as missing, never as zero.</p>{% endif %}
+            <div class="aura-form-grid {{ 'cols-3' if spec.key == 'vital' else 'cols-2' }}">
+            {% for f in spec.fields %}
+              {% set wf = form[f.name] %}
+              {% if f.kind == 'bool' %}
+                <div class="span-all">{{ switch(wf, help="Clear this if the allergy is no longer relevant (resolved or disproved).") }}</div>
+              {% elif f.kind == 'choice' and f.name in radio_fields %}
+                <div class="span-all">{{ radio_cards(wf, f.label, required=f.required) }}</div>
+              {% elif f.kind == 'choice' %}
+                {{ select_field(wf, required=f.required) }}
+              {% elif f.kind == 'textarea' %}
+                {{ field(wf, required=f.required, help="Up to " ~ "{:,}".format(f.max_len) ~ " characters.", extra={"rows": 7 if f.max_len > 2000 else 4, "maxlength": f.max_len}, cls="span-all") }}
+              {% elif f.kind in ('int', 'decimal') %}
+                {{ field(wf, type="number", suffix=f.unit or None, required=f.required, extra={"min": f.min_value, "max": f.max_value, "step": "1" if f.kind == 'int' else "0.1", "inputmode": "numeric" if f.kind == 'int' else "decimal"}) }}
+              {% else %}
+                {{ field(wf, required=f.required, extra={"maxlength": f.max_len}, cls="span-all" if f.max_len >= 120 else "") }}
+              {% endif %}
+            {% endfor %}
+            </div>
+          </div>
+
+          <div class="aura-form-actions">
+            <button type="submit" class="btn btn-primary">{{ icon("check") }}Save {{ spec.singular }}</button>
+            <a class="btn btn-outline" href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) if entry else url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Cancel</a>
+            <span class="aura-form-actions-note">{{ icon("lock", "aura-icon-sm") }} {{ "Saved as a new signed version" if entry else "Signed and audited on save" }}</span>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card">
+      <header class="card-header"><h2 class="card-title">{{ icon(ENTRY_ICONS.get(spec.key, "file-text")) }} {{ spec.label }}</h2></header>
+      <div class="card-body">
+        <dl class="aura-dl mb-3"><dt>Patient</dt><dd>{{ patient.full_name }}</dd><dt>Born</dt><dd>{{ patient.date_of_birth }}</dd>{% if entry %}<dt>Version</dt><dd>{{ entry.current_version_no }}</dd>{% endif %}</dl>
+        <p class="small text-muted mb-0">Values are validated on the server. {% if entry %}Saving adds a new authenticated version; earlier versions remain in the entry’s history. If someone else changed this entry meanwhile, the save is refused instead of overwriting it.{% else %}The entry is bound to this patient and to your account and signed when saved.{% endif %}</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

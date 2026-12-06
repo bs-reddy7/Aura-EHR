@@ -18,7 +18,7 @@ This file is the **single authoritative source** of non-negotiable rules for eve
 1. No secrets in the repository: no `.env`, API keys, key files, session tokens, databases, uploads, mail outbox contents or logs.
 2. Four independent 32-byte keys (`session`, `record`, `audit`, `checkpoint`) live in `AURA_KEY_DIR`, outside the repository and outside SQLite.
 3. Keys are created **only** by `python -m app.cli init-keys`, which refuses to run when keys, a database or a checkpoint file already exist. The application **must refuse to start** if any key is missing, malformed or duplicated. **Never generate replacement keys automatically.**
-4. Never log, render, email or send to AI: keys, passwords, session tokens, auth tokens, API keys.
+4. Never log or send to AI keys, passwords, session tokens, auth tokens or API keys. Never render or email keys, passwords, session tokens or API keys. Expiring, single-use confirmation and reset tokens may appear only in their intended emails, restricted outbox, dedicated URLs and corresponding POST forms; never in logs, audit records, debugging output, analytics, committed files or unrelated responses.
 5. Synthetic patient data only. No real patient information anywhere.
 6. External AI inference is disabled by default and may receive **only** verified curated synthetic demonstration data (see `docs/AI.md`). Paid API credentials must not be present during the security assessment.
 
@@ -33,11 +33,11 @@ This file is the **single authoritative source** of non-negotiable rules for eve
 
 ## 3. Input, output and requests
 
-1. Server-side validation for every input. Client-side checks are UX only.
+1. Server-side validation for every input. Client-side checks are UX only. Redirect targets must pass `app/security/redirects.safe_next`. Email links use `AURA_BASE_URL`, never the Host header.
 2. Explicit field allowlists for every create and update operation. Services accept typed inputs, never `request.form`/`**kwargs`. `owner_id`, `patient_id`, `provenance`, `ai_assisted`, `is_deleted` and `version_no` are set server-side only.
 3. SQLAlchemy ORM or bound parameters only. **Never** build SQL with string formatting or concatenation.
 4. Jinja autoescaping stays on. **Never** use `|safe`, `Markup(...)` or `autoescape false` on user or AI content.
-5. GET, HEAD and OPTIONS must never change state. CSRF protection covers POST, PUT, PATCH and DELETE globally, with no exemptions.
+5. GET, HEAD and OPTIONS must never perform user-requested business-state mutations. Incidental authentication and integrity verification, security and access auditing, rate-limit bookkeeping, and bounded authenticated session renewal on qualifying GET requests are permitted. Never renew on static requests, background polling, HEAD or OPTIONS. CSRF protection covers POST, PUT, PATCH and DELETE globally, with no exemptions.
 6. Uploads are untrusted: allowlisted types, size and pixel limits, re-encoded, random names, stored outside `static/`, served only through authorized routes.
 
 ## 4. Front-end rules
@@ -47,13 +47,16 @@ This file is the **single authoritative source** of non-negotiable rules for eve
 3. No inline `<script>` code, no inline event handlers (`onclick=`), no `style="…"` attributes. Data for JS is passed via `data-*` attributes or `<script type="application/json">` blocks.
 4. Never present fabricated clinical statistics, security results or AI output as operational data. UI previews must be visibly labelled as previews, and controls that do not work must be disabled and labelled.
 
-## 5. Record integrity rules (implemented from Milestone 3)
+## 5. Integrity rules (authentication state since Milestone 2, clinical records from Milestone 3)
 
-1. All clinical writes go through `app/services/records.py` (version + current row + audit event in **one** transaction, then checkpoint).
-2. All clinical reads go through integrity verification **before** disclosure. Records that cannot be authenticated or whose ownership cannot be established are **withheld** (quarantined), never shown with a warning.
-3. Append-only: versions and audit events are never updated or deleted by the application. Delete = signed tombstone.
-4. HMAC alone does not prevent replay, deletion or rollback. Freshness is established by reconciling against the authenticated audit chain and the checkpoints. Do not claim otherwise.
-5. Never auto-repair integrity failures. Report, quarantine and lock down writes.
+1. Every database write goes through `app/services/transactions.audited_write()` and records at least one audit event. The only exception is `maintenance_write()`, which is restricted to documented UNSIGNED columns. Never call `db.session.commit()` elsewhere.
+2. Never re-sign a signed row without first verifying it (MAC + expected audited state). Re-signing an unverified row launders tampering.
+3. Never create an installation implicitly: the database and checkpoint file are created only by `python -m app.cli init-db`.
+4. All clinical writes go through `app/services/records.py` (version + current row + audit event in **one** transaction, then checkpoint).
+5. All clinical reads go through integrity verification **before** disclosure. Records that cannot be authenticated or whose ownership cannot be established are **withheld** (quarantined), never shown with a warning.
+6. Append-only: versions and audit events are never updated or deleted by the application. Delete = signed tombstone.
+7. HMAC alone does not prevent replay, deletion or rollback. Freshness is established by reconciling against the authenticated audit chain and the checkpoints. Do not claim otherwise.
+8. Never auto-repair integrity failures. Report, quarantine and lock down writes.
 
 ## 6. AI rules (implemented from Milestone 5)
 

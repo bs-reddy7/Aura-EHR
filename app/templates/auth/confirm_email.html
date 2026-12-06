@@ -1,0 +1,22 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import icon, alert %}
+{% block title %}Confirm your email{% endblock %}
+
+{% block content %}
+<div class="aura-auth">
+  <div class="card aura-auth-card"><div class="card-body text-center">
+    <div class="aura-empty-icon mx-auto">{{ icon("mail") }}</div>
+    <h1 class="mt-3">Confirm your email address</h1>
+    {% if malformed %}
+      {{ alert("danger", "Invalid link", "This confirmation link is incomplete. Copy the full link from the email, or request a new one.") }}
+      <p class="aura-auth-foot"><a href="{{ url_for('auth.resend_confirmation') }}">Request a new link</a></p>
+    {% else %}
+      <p class="aura-auth-sub">Press the button to confirm your email address and activate your AURA account. The link can be used once.</p>
+      <form method="post" action="{{ url_for('auth.confirm_email') }}">
+        {{ form.hidden_tag() }}
+        <button type="submit" class="btn btn-primary w-100">Confirm my email</button>
+      </form>
+    {% endif %}
+  </div></div>
+</div>
+{% endblock %}

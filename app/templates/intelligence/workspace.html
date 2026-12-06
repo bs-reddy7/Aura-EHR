@@ -1,0 +1,95 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, alert, pill, icon %}
+{% from "clinical/_patient.html" import patient_header with context %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Intelligence", None)] %}
+{% block title %}AURA Intelligence{% endblock %}{% block page_title %}AURA Intelligence{% endblock %}
+{% block content %}
+{{ patient_header(patient, "intelligence") }}
+<div class="d-grid gap-3">
+{% if error %}<div data-aura-ai-error="{{ error.code }}">{{ alert("danger", "Request not completed", error.message) }}</div>{% endif %}
+
+<section class="card" data-aura-ai-provider="{{ provider.name }}" data-available="{{ 'true' if provider.available else 'false' }}">
+  <header class="card-header"><h2 class="card-title">Assistant status</h2></header>
+  <div class="card-body">
+    {% if not provider.available %}
+      {{ alert("warning", "AI assistant unavailable", provider.reason ~ " The rest of AURA works normally.") }}
+    {% elif provider.demo %}
+      {{ alert("info", "Demonstration provider", "Outputs are deterministic templates (FakeProvider), not AI. No data leaves this computer.") }}
+    {% else %}
+      <div data-aura-ai-external="{{ provider.name }}" data-aura-ai-model="{{ provider.model }}">{{ alert("warning", "External provider: " ~ provider.label ~ " · model " ~ provider.model, "Hosted inference: the minimized request leaves this computer and is processed by the provider's cloud service. This is not a local model, and the model is not clinically validated. Only unmodified records from the pinned curated demonstration dataset are sent, without names, birth dates, identifiers or images. Free-text questions are disabled.") }}</div>
+    {% endif %}
+    <dl class="aura-dl mb-0">
+      <dt>Records verified for this request</dt><dd>{{ ctx.sources | length }}</dd>
+      {% if ctx.external %}<dt>External eligibility</dt><dd data-aura-eligibility="{{ 'eligible' if ctx.patient_eligible else 'ineligible' }}">{% if ctx.patient_eligible %}{{ pill("Curated demonstration patient", "accent") }}{% else %}{{ pill("Not eligible (" ~ ctx.patient_reason ~ ")", "warning") }}{% endif %}</dd>
+      <dt>Excluded from external processing</dt><dd>{{ ctx.excluded_ineligible }}</dd>{% endif %}
+      <dt>Withheld by integrity verification</dt><dd>{{ ctx.withheld }}</dd>
+      <dt>Images</dt><dd>{{ ctx.images_excluded }} (never sent to AI)</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="card" data-aura-completeness>
+  <header class="card-header"><h2 class="card-title">Documentation completeness</h2></header>
+  <div class="card-body">
+    <p class="small text-muted">Deterministic checks of the verified record (no AI). Documentation hints only; not clinical decision support.</p>
+    {% if ctx.checks %}<ul class="mb-0">{% for c in ctx.checks %}<li data-aura-check="{{ c.code }}">{{ c.message }}</li>{% endfor %}</ul>
+    {% else %}<p class="mb-0">No documentation gaps detected by the checks.</p>{% endif %}
+  </div>
+</section>
+
+<div class="row g-3">
+  <div class="col-lg-4"><section class="card h-100"><header class="card-header"><h2 class="card-title">Patient briefing</h2></header>
+    <div class="card-body">
+      <p class="small">A structured summary of recorded conditions, medications, allergies, recent vitals, encounters and documentation gaps, with source references.</p>
+      <form method="post" action="{{ url_for('intelligence.briefing', patient_id=patient.public_id) }}" data-aura-ai-form="briefing">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary"{% if not provider.available %} disabled aria-disabled="true"{% endif %}>Generate briefing</button>
+      </form>
+    </div></section></div>
+  <div class="col-lg-4"><section class="card h-100"><header class="card-header"><h2 class="card-title">Ask about this record</h2></header>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('intelligence.ask', patient_id=patient.public_id) }}" data-aura-ai-form="qa">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset class="aura-field"><legend class="form-label">Question</legend>
+        {% for key, text in questions.items() %}
+          <div class="form-check"><input class="form-check-input" type="radio" name="question" id="q-{{ key }}" value="{{ key }}"{% if loop.first %} checked{% endif %}><label class="form-check-label" for="q-{{ key }}">{{ text }}</label></div>
+        {% endfor %}
+        {% if not provider.external %}
+          <div class="form-check"><input class="form-check-input" type="radio" name="question" id="q-free" value="free_text"><label class="form-check-label" for="q-free">Other question (demonstration provider only)</label></div>
+          <label class="form-label mt-2" for="free_text">Free-text question</label>
+          <input class="form-control" id="free_text" name="free_text" maxlength="300">
+        {% endif %}
+        </fieldset>
+        <button type="submit" class="btn btn-primary mt-2"{% if not provider.available %} disabled aria-disabled="true"{% endif %}>Ask</button>
+      </form>
+    </div></section></div>
+  <div class="col-lg-4"><section class="card h-100"><header class="card-header"><h2 class="card-title">Documentation draft</h2></header>
+    <div class="card-body">
+      <p class="small">Drafts are never added to the record automatically. You must review, edit and approve them.</p>
+      <form method="post" action="{{ url_for('intelligence.draft_create', patient_id=patient.public_id) }}" data-aura-ai-form="draft">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label" for="kind">Draft type</label>
+        <select class="form-select" id="kind" name="kind">{% for key, text in draft_kinds.items() %}<option value="{{ key }}">{{ text }}</option>{% endfor %}</select>
+        <label class="form-label mt-2" for="encounter">Encounter (for encounter summaries)</label>
+        <select class="form-select" id="encounter" name="encounter"><option value="">—</option>{% for s in encounters %}<option value="{{ s.public_id }}">{{ s.effective_date }} · {{ s.title }}</option>{% endfor %}</select>
+        <button type="submit" class="btn btn-primary mt-2"{% if not provider.available %} disabled aria-disabled="true"{% endif %}>Generate draft</button>
+      </form>
+    </div></section></div>
+</div>
+
+<section class="card" data-aura-ai-drafts>
+  <header class="card-header"><h2 class="card-title">Drafts for this patient</h2></header>
+  {% if drafts_withheld %}<div class="card-body">{{ alert("danger", "Some drafts were withheld", drafts_withheld ~ " draft(s) failed integrity verification.") }}</div>{% endif %}
+  <div class="table-responsive"><table class="aura-table">
+    <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Provider</th><th scope="col">Expires</th></tr></thead>
+    <tbody>
+    {% for d in drafts %}
+      <tr data-aura-draft="{{ d.public_id }}"><td><a href="{{ url_for('intelligence.draft_detail', patient_id=patient.public_id, draft_id=d.public_id) }}">{{ d.title }}</a></td>
+        <td>{{ pill("expired" if d.expired else d.status, "warning" if d.expired or d.status == 'pending' else "neutral") }}</td>
+        <td>{{ d.provider }}{% if d.demo %} (demo){% endif %}</td><td>{{ d.expires_at }}</td></tr>
+    {% else %}<tr><td colspan="4">No drafts.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+</div>
+{% endblock %}

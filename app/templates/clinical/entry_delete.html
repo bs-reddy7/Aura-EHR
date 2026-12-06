@@ -1,0 +1,28 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon %}
+{% from "clinical/_entry_macros.html" import multiline %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), (entry.title, url_for("clinical.entry_detail", patient_id=patient.public_id, entry_id=entry.public_id)), ("Delete", None)] %}
+{% block title %}Delete {{ entry.spec.singular }}{% endblock %}{% block page_title %}Delete {{ entry.spec.singular }}{% endblock %}
+{% block content %}
+<section class="card aura-confirm" data-aura-delete-confirm="entry">
+  <div class="card-body">
+    <div class="aura-confirm-icon">{{ icon("trash") }}</div>
+    <div class="aura-eyebrow">{{ entry.spec.label }}</div>
+    <h1>Delete this {{ entry.spec.singular }}?</h1>
+    <p class="text-muted">{{ patient.full_name }}</p>
+    <div class="aura-version-body mb-3"><dl class="aura-dl-rows">
+      {% for label, value in entry.rows %}<div><dt>{{ label }}</dt><dd>{{ multiline(value) }}</dd></div>{% endfor %}
+    </dl></div>
+    <ul>
+      <li>The entry will no longer appear in the patient record, timeline or trends.</li>
+      <li>A signed deletion record is added; the authenticated history is retained.</li>
+    </ul>
+    <form method="post" action="{{ url_for('clinical.entry_delete', patient_id=patient.public_id, entry_id=entry.public_id) }}" class="d-flex flex-wrap gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="expected_version_no" value="{{ entry.current_version_no }}">
+      <button type="submit" class="btn btn-danger">{{ icon("trash") }}Delete {{ entry.spec.singular }}</button>
+      <a class="btn btn-outline" href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=entry.public_id) }}">Cancel</a>
+    </form>
+  </div>
+</section>
+{% endblock %}

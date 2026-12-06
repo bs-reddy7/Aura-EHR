@@ -1,0 +1,25 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Delete", None)] %}
+{% block title %}Delete patient{% endblock %}{% block page_title %}Delete patient{% endblock %}
+{% block content %}
+<section class="card aura-confirm" data-aura-delete-confirm="patient">
+  <div class="card-body">
+    <div class="aura-confirm-icon">{{ icon("trash") }}</div>
+    <div class="aura-eyebrow">Delete patient</div>
+    <h1>Delete {{ patient.full_name }}?</h1>
+    <p class="text-muted">Born {{ patient.date_of_birth }} · ID {{ patient.public_id[:8] }}</p>
+    <ul>
+      <li>The patient and all of their clinical entries and images will no longer appear in your workspace.</li>
+      <li>A signed deletion record (tombstone) is added. The authenticated history is retained and stays visible in the patient’s version history.</li>
+      <li>This cannot be undone from the interface.</li>
+    </ul>
+    <form method="post" action="{{ url_for('clinical.patient_delete', patient_id=patient.public_id) }}" class="d-flex flex-wrap gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="expected_version_no" value="{{ patient.current_version_no }}">
+      <button type="submit" class="btn btn-danger">{{ icon("trash") }}Delete patient</button>
+      <a class="btn btn-outline" href="{{ url_for('clinical.patient_detail', patient_id=patient.public_id) }}">Cancel</a>
+    </form>
+  </div>
+</section>
+{% endblock %}

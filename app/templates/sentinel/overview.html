@@ -1,0 +1,80 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, alert, pill %}
+{% from "sentinel/_activity_table.html" import activity_table %}
+{% set crumbs = [("Workspace", url_for("clinical.dashboard")), ("AURA Sentinel", None)] %}
+{% block title %}AURA Sentinel{% endblock %}{% block page_title %}AURA Sentinel{% endblock %}
+{% block content %}
+{% call page_header("AURA Sentinel", "Integrity status of your records and your security activity. Only your own records and events are shown.") %}
+  <form method="post" action="{{ url_for('sentinel.verify') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary">Verify my records now</button>
+  </form>
+{% endcall %}
+
+<div class="d-grid gap-3">
+{% if report.install_lockdown %}
+<div data-aura-lockdown="true">{{ alert("danger", "Integrity lockdown is active", "AURA could not verify the installation and refuses all changes. Your records below were checked individually; the operator must run python -m app.cli verify.") }}</div>
+{% endif %}
+
+<div data-aura-verification-status="{{ 'verified' if report.ok else 'failed' }}">
+{% if report.ok %}
+  {{ alert("success", "All your records verified", "Every patient, clinical entry and image you own matched its signed version chain, the authenticated audit state and (for images) its stored bytes. Checked at " ~ report.verified_at ~ ".") }}
+{% else %}
+  {{ alert("danger", "Verification failed for " ~ report.problems | length ~ " record(s)", "These records are withheld from all clinical pages and cannot be edited. Nothing was repaired or re-signed. Checked at " ~ report.verified_at ~ ".") }}
+{% endif %}
+</div>
+{% if just_verified %}
+  {% if recorded %}{{ alert("info", "Manual verification recorded", "The result was added to your authenticated security activity.") }}
+  {% else %}{{ alert("warning", "Verification result not recorded", "Integrity lockdown prevents writing the result to the audit log.") }}{% endif %}
+{% endif %}
+
+<section class="card">
+  <header class="card-header"><h2 class="card-title">Your records</h2></header>
+  <div class="table-responsive"><table class="aura-table" data-aura-record-counts>
+    <thead><tr><th scope="col">Record type</th><th scope="col">Verified (active)</th><th scope="col">Verified (deleted)</th><th scope="col">Withheld</th><th scope="col">Missing</th></tr></thead>
+    <tbody>
+    {% for key, label in (('patient', 'Patients'), ('clinical_entry', 'Clinical entries'), ('patient_image', 'Medical images'), ('ai_draft', 'AI documentation drafts')) %}
+      {% set c = report.counts[key] %}
+      <tr data-aura-count="{{ key }}" data-verified="{{ c.verified }}" data-deleted="{{ c.deleted }}" data-withheld="{{ c.withheld }}" data-missing="{{ c.missing }}">
+        <td>{{ label }}</td><td>{{ c.verified }}</td><td>{{ c.deleted }}</td>
+        <td>{% if c.withheld %}{{ pill(c.withheld, "warning") }}{% else %}0{% endif %}</td>
+        <td>{% if c.missing %}{{ pill(c.missing, "warning") }}{% else %}0{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="card-body"><p class="small text-muted mb-0">Counts come from a live verification of your records at {{ report.verified_at }}. "Deleted" records are signed tombstones (or children of a deleted patient). "Withheld" records failed verification; "missing" records exist in the authenticated audit history but not in the database.</p></div>
+</section>
+
+{% if report.problems %}
+<section class="card" data-aura-problems>
+  <header class="card-header"><h2 class="card-title">Records that failed verification</h2></header>
+  <div class="table-responsive"><table class="aura-table">
+    <thead><tr><th scope="col">Record type</th><th scope="col">Record ID</th><th scope="col">Reason</th><th scope="col">Patient ID</th></tr></thead>
+    <tbody>
+    {% for p in report.problems %}
+      <tr data-aura-problem="{{ p.public_id }}"><td>{{ p.record_type }}</td><td><code>{{ p.public_id }}</code></td><td>{{ p.code }}</td><td>{% if p.patient_public_id %}<code>{{ p.patient_public_id }}</code>{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="card-body"><p class="small text-muted mb-0">Contents of failed records are never displayed. Record the IDs and ask the operator to run <code>python -m app.cli verify</code>.</p></div>
+</section>
+{% endif %}
+
+<section class="card">
+  <header class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title">Installation status</h2></header>
+  <div class="card-body"><dl class="aura-dl mb-0">
+    <dt>Integrity lockdown</dt><dd>{% if report.install_lockdown %}{{ pill("Active: changes refused", "warning") }}{% else %}{{ pill("Not active", "accent") }}{% endif %}</dd>
+    <dt>Last installation verification</dt><dd>{{ report.install_verified_at or "Not available" }}</dd>
+    <dt>Full checkpoint verification</dt><dd>Operator only (<code>python -m app.cli verify</code>)</dd>
+  </dl></div>
+</section>
+
+<section class="card">
+  <header class="card-header d-flex justify-content-between align-items-center"><h2 class="card-title">Recent security activity</h2>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('sentinel.activity') }}">All activity</a></header>
+  {% if not recent_valid %}<div class="card-body">{{ alert("warning", "Some events could not be verified", "Their details are hidden.") }}</div>{% endif %}
+  {{ activity_table(recent) }}
+</section>
+</div>
+{% endblock %}

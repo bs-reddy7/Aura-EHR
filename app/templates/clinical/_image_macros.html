@@ -1,0 +1,10 @@
+{% macro image_meta(image) -%}
+<dl class="aura-dl mb-0">
+  <dt>Caption</dt><dd>{{ image.caption or "—" }}</dd>
+  <dt>Format</dt><dd>{{ image.mime_type }}</dd>
+  <dt>Dimensions</dt><dd>{{ image.width }} × {{ image.height }} px</dd>
+  <dt>Stored size</dt><dd>{{ "{:,}".format(image.byte_length) }} bytes</dd>
+  <dt>SHA-256</dt><dd><code>{{ image.sha256 }}</code></dd>
+  <dt>Version</dt><dd>{{ image.current_version_no }}</dd>
+</dl>
+{%- endmacro %}

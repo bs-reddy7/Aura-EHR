@@ -1,0 +1,68 @@
+{#- Decorative lotus-like glass sculpture for the About AURA hero (aria-hidden; not a medical
+    image). Three stacked SVG layers — back petals, luminous core with filaments, front
+    petals — share one viewBox so site.js can shift them by different amounts for depth.
+    Geometry is generated here; colours, glow, float and light trails live in site.css
+    (no inline styles, CSP). The static SVG is the finished composition without JavaScript
+    and with reduced motion. -#}
+
+{%- macro petal(h, w, angle, cls="") -%}
+<g class="lt-petal {{ cls }}" transform="translate(400 520) rotate({{ angle }})">
+  <path class="lt-petal-body" d="M0 0C{{ w * 0.95 }} {{ -h * 0.3 }} {{ w * 0.55 }} {{ -h * 0.82 }} 0 {{ -h }}C{{ -w * 0.55 }} {{ -h * 0.82 }} {{ -w * 0.95 }} {{ -h * 0.3 }} 0 0Z"/>
+  <path class="lt-petal-rib" d="M0 -8C{{ w * 0.07 }} {{ -h * 0.4 }} {{ w * 0.04 }} {{ -h * 0.74 }} 0 {{ -h * 0.94 }}"/>
+</g>
+{%- endmacro %}
+
+{% macro sculpture() -%}
+<div class="lt" data-lotus aria-hidden="true">
+  <div class="lt-glow"></div>
+  <div class="lt-float">
+    {#- halo and light trails (behind everything) -#}
+    <svg class="lt-layer lt-halo" viewBox="110 150 580 450" fill="none" focusable="false">
+      <defs>
+        <linearGradient id="lt-petal-fill" x1="0" y1="1" x2="0" y2="0">
+          <stop class="lt-stop-base" offset="0"/>
+          <stop class="lt-stop-mid" offset=".55"/>
+          <stop class="lt-stop-tip" offset="1"/>
+        </linearGradient>
+        <linearGradient id="lt-petal-edge" x1="0" y1="1" x2="0" y2="0">
+          <stop class="lt-edge-base" offset="0"/>
+          <stop class="lt-edge-tip" offset="1"/>
+        </linearGradient>
+        <radialGradient id="lt-core-glow">
+          <stop class="lt-core-0" offset="0"/>
+          <stop class="lt-core-1" offset=".45"/>
+          <stop class="lt-core-2" offset="1"/>
+        </radialGradient>
+        <linearGradient id="lt-trail" x1="0" y1="0" x2="1" y2="0">
+          <stop class="lt-trail-0" offset="0"/>
+          <stop class="lt-trail-1" offset=".5"/>
+          <stop class="lt-trail-0" offset="1"/>
+        </linearGradient>
+      </defs>
+      <ellipse class="lt-ripple lt-ripple-1" cx="400" cy="532" rx="250" ry="30"/>
+      <ellipse class="lt-ripple lt-ripple-2" cx="400" cy="540" rx="330" ry="44"/>
+      <ellipse class="lt-trail-path lt-trail-a" cx="400" cy="440" rx="300" ry="118" pathLength="1000"/>
+      <ellipse class="lt-trail-path lt-trail-b" cx="400" cy="452" rx="352" ry="150" pathLength="1000"/>
+    </svg>
+    <svg class="lt-layer lt-back" viewBox="110 150 580 450" fill="none" focusable="false">
+      {{ petal(270, 118, -64) }}{{ petal(312, 122, -42) }}{{ petal(338, 116, -18) }}
+      {{ petal(338, 116, 18) }}{{ petal(312, 122, 42) }}{{ petal(270, 118, 64) }}
+    </svg>
+    <svg class="lt-layer lt-core" viewBox="110 150 580 450" fill="none" focusable="false">
+      <ellipse class="lt-core-light" cx="400" cy="420" rx="150" ry="170"/>
+      {{ petal(300, 96, -30, "lt-mid") }}{{ petal(318, 92, -12, "lt-mid") }}{{ petal(318, 92, 12, "lt-mid") }}{{ petal(300, 96, 30, "lt-mid") }}
+      {%- for x2, y2, c1, c2 in [(318, 268, 372, 398), (350, 236, 388, 372), (384, 214, 396, 352), (416, 214, 404, 352), (450, 236, 412, 372), (482, 268, 428, 398), (400, 196, 400, 340)] %}
+      <path class="lt-filament lt-f{{ loop.index }}" d="M400 492C{{ c1 }} {{ c2 }} {{ (c1 + x2) / 2 }} {{ (c2 + y2) / 2 + 20 }} {{ x2 }} {{ y2 }}"/>
+      <circle class="lt-tip lt-f{{ loop.index }}" cx="{{ x2 }}" cy="{{ y2 }}" r="3.2"/>
+      {%- endfor %}
+      {{ petal(250, 104, 0, "lt-mid lt-centre") }}
+    </svg>
+    <svg class="lt-layer lt-front" viewBox="110 150 580 450" fill="none" focusable="false">
+      {{ petal(214, 128, -80, "lt-low") }}{{ petal(232, 124, -56, "lt-low") }}
+      {{ petal(232, 124, 56, "lt-low") }}{{ petal(214, 128, 80, "lt-low") }}
+      {{ petal(176, 98, -26, "lt-low") }}{{ petal(176, 98, 26, "lt-low") }}
+    </svg>
+  </div>
+  <div class="lt-particles">{% for _ in range(14) %}<i></i>{% endfor %}</div>
+</div>
+{%- endmacro %}

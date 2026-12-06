@@ -1,0 +1,70 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, alert, pill, empty_state %}
+{% from "clinical/_entry_macros.html" import multiline %}
+{% from "clinical/_incomplete.html" import incomplete_warning %}
+{% from "clinical/_patient.html" import patient_header with context %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Timeline", None)] %}
+{% block title %}Clinical timeline{% endblock %}{% block page_title %}Clinical timeline{% endblock %}
+{% block content %}
+{{ patient_header(patient, "timeline") }}
+{{ incomplete_warning(withheld, "history") }}
+{% for message in rng.errors %}<div class="mb-3" data-aura-filter-error>{{ alert("warning", "Filter not applied", message) }}</div>{% endfor %}
+
+<section class="card mb-3">
+  <div class="card-body">
+    <form method="get" data-aura-timeline-filter>
+      <fieldset class="aura-filter-chips"><legend class="form-label">Record types <span class="text-muted fw-normal">(none selected = all)</span></legend>
+        {% for key, label in kinds.items() %}
+        <div class="aura-chip"><input type="checkbox" name="type" id="type-{{ key }}" value="{{ key }}"{% if key in selected %} checked{% endif %}><label for="type-{{ key }}">{{ label }}</label></div>
+        {% endfor %}
+      </fieldset>
+      <div class="aura-filter-row">
+        <div class="aura-field"><label class="form-label" for="start">From</label><input class="form-control" type="date" id="start" name="start" value="{{ rng.start or '' }}"></div>
+        <div class="aura-field"><label class="form-label" for="end">To</label><input class="form-control" type="date" id="end" name="end" value="{{ rng.end or '' }}"></div>
+        <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">Apply filters</button>
+          <a class="btn btn-outline" href="{{ url_for('clinical.patient_timeline', patient_id=patient.public_id) }}">Reset</a></div>
+      </div>
+    </form>
+    <p class="small text-muted mt-3 mb-0">Ordered by clinical date (the date entered for the event). Registration and image items use the date the record was created, labelled “recorded”. Security events are in AURA Sentinel, not here.</p>
+  </div>
+</section>
+
+<section class="card" data-aura-timeline data-total="{{ total }}">
+  <header class="card-header d-flex justify-content-between align-items-center">
+    <h2 class="card-title">{{ total }} item{{ "s" if total != 1 else "" }}</h2>
+    <span class="small text-muted">Newest first · page {{ page }}</span>
+  </header>
+  {% if items %}
+  <ol class="aura-timeline">
+    {% for item in items %}
+    <li data-aura-timeline-item="{{ item.kind }}" data-day="{{ item.day }}">
+      <div class="aura-tl-date">{{ item.day }}</div>
+      <div class="aura-tl-rail{% if item.date_kind != 'clinical' %} is-record{% endif %}" aria-hidden="true"></div>
+      <div class="aura-tl-body">
+        <div class="aura-tl-head">
+          {% if item.kind == 'registration' %}<a href="{{ url_for('clinical.patient_history', patient_id=patient.public_id) }}">{{ item.title }}</a>
+          {% elif item.kind == 'image' %}<a href="{{ url_for('clinical.image_detail', patient_id=patient.public_id, image_id=item.public_id) }}">{{ item.title }}</a>
+          {% else %}<a href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=item.public_id) }}">{{ item.title }}</a>{% endif %}
+          {{ pill(item.kind_label, "neutral") }}
+          {{ pill("clinical date" if item.date_kind == 'clinical' else "recorded", "accent" if item.date_kind == 'clinical' else "neutral") }}
+        </div>
+        {% if item.rows %}<dl class="aura-dl">{% for label, value in item.rows %}{% if value != '—' %}<dt>{{ label }}</dt><dd>{{ multiline(value) }}</dd>{% endif %}{% endfor %}</dl>{% endif %}
+        <p class="aura-tl-foot mb-0">Recorded {{ item.recorded_at }}{% if item.modified_at %} · last modified {{ item.modified_at }}{% endif %}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% elif withheld %}
+    <div class="card-body">{{ empty_state("alert-triangle", "No verified items match", "Some records were withheld, so this does not mean nothing happened.") }}</div>
+  {% else %}
+    <div class="card-body">{{ empty_state("history", "No items match these filters", "Change the filters or add clinical entries to this patient.") }}</div>
+  {% endif %}
+  {% if page > 1 or has_next %}
+  <nav class="aura-pager" aria-label="Timeline pages">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline" href="{{ url_for('clinical.patient_timeline', patient_id=patient.public_id, type=selected, start=rng.start, end=rng.end, page=page - 1) }}">{{ icon("arrow-left") }}Newer</a>{% else %}<span></span>{% endif %}
+    <span>Page {{ page }}</span>
+    {% if has_next %}<a class="btn btn-sm btn-outline" href="{{ url_for('clinical.patient_timeline', patient_id=patient.public_id, type=selected, start=rng.start, end=rng.end, page=page + 1) }}" data-aura-next-page>Older{{ icon("arrow-right") }}</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

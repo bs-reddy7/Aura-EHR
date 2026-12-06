@@ -1,0 +1,7 @@
+{% from "components/ui.html" import alert %}
+{% macro incomplete_warning(withheld, what) -%}
+{% if withheld %}
+<div class="mb-3" data-aura-incomplete-history="{{ withheld }}">{{ alert("danger", "Incomplete " ~ what,
+   withheld ~ " record(s) failed integrity verification or are missing and are not shown. Do not read gaps in this " ~ what ~ " as absence of clinical events. The incident has been recorded for the operator.") }}</div>
+{% endif %}
+{%- endmacro %}

@@ -82,7 +82,8 @@ def existing_install_markers(db_path: Path, checkpoint_dir: Path) -> list[str]:
     if Path(db_path).exists():
         markers.append(f"database exists: {db_path}")
     checkpoint_dir = Path(checkpoint_dir)
-    if checkpoint_dir.is_dir() and any(checkpoint_dir.iterdir()):
+    # Lock files (".writer.lock", ".server.lock") are not installation data.
+    if checkpoint_dir.is_dir() and any(not p.name.startswith(".") for p in checkpoint_dir.iterdir()):
         markers.append(f"checkpoint directory is not empty: {checkpoint_dir}")
     return markers
 

@@ -1,0 +1,20 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, alert, pill %}
+{% set crumbs = [("Workspace", url_for("clinical.dashboard")), ("AURA Intelligence", None)] %}
+{% block title %}AURA Intelligence{% endblock %}{% block page_title %}AURA Intelligence{% endblock %}
+{% block content %}
+{{ page_header("AURA Intelligence", "Your documentation drafts. Open a patient to generate a briefing, ask about the record or create a draft.") }}
+{% if withheld %}<div class="mb-3">{{ alert("danger", "Some drafts were withheld", withheld ~ " draft(s) failed integrity verification.") }}</div>{% endif %}
+<section class="card" data-aura-ai-drafts>
+  <div class="table-responsive"><table class="aura-table">
+    <thead><tr><th scope="col">Patient</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Expires</th></tr></thead>
+    <tbody>
+    {% for d in drafts %}
+      <tr data-aura-draft="{{ d.public_id }}"><td>{{ d.patient_name }}</td>
+        <td><a href="{{ url_for('intelligence.draft_detail', patient_id=d.patient_public_id, draft_id=d.public_id) }}">{{ d.title }}</a></td>
+        <td>{{ pill("expired" if d.expired else d.status, "warning" if d.expired or d.status == 'pending' else "neutral") }}</td><td>{{ d.expires_at }}</td></tr>
+    {% else %}<tr><td colspan="4">No drafts yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

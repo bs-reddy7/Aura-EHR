@@ -1,0 +1,76 @@
+{#- Public-site (marketing) macros. Decorative SVGs are aria-hidden; screenshots are real
+    AURA pages captured with fictional records on a separate test installation. -#}
+
+{% macro site_mark() -%}
+<svg class="s-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M3 18h6l2.2-5.5 3.6 11 2.4-7.5h1.6c1.6-1.6 4.8-4.4 4.8-7.2 0-1.9-1.4-3.3-3.1-3.3-1.1 0-2.1.6-2.6 1.6-.5-1-1.5-1.6-2.6-1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+{%- endmacro %}
+
+{#- Hairline ECG trace (viewBox 1600×200) with a soft light travelling along it (CSS only;
+    paused with the motion control, off-screen and under reduced motion). Decorative. -#}
+{% set ecg_d = "M0 120H660C672 120 678 104 690 104C702 104 708 120 720 120H752L762 132L782 18L804 176L816 120H858C874 120 882 92 904 92C926 92 934 120 950 120H1600" %}
+{% macro ecg_line(cls="") -%}
+<svg class="s-pulse-svg x-ecg-svg {{ cls }}" viewBox="0 0 1600 200" preserveAspectRatio="none" fill="none" aria-hidden="true" focusable="false">
+  <path class="s-pulse-base" d="{{ ecg_d }}" pathLength="1" stroke-dasharray="1 1"/>
+  <path class="s-pulse-glow" d="{{ ecg_d }}" pathLength="1000" stroke-dasharray="120 3000"/>
+  <path class="s-pulse-tail" d="{{ ecg_d }}" pathLength="1000" stroke-dasharray="160 3000"/>
+  <path class="s-pulse-mid" d="{{ ecg_d }}" pathLength="1000" stroke-dasharray="64 3000"/>
+  <path class="s-pulse-head" d="{{ ecg_d }}" pathLength="1000" stroke-dasharray="14 3000"/>
+</svg>
+{%- endmacro %}
+
+{#- Pre-rendered still of the glass heart (rendered from the same model and shader as the
+    WebGL stage). Lazy so that only the active theme's image (the visible one) is fetched. Used without WebGL, on small screens, with reduced motion and without
+    JavaScript, and in the closing composition. variant="-story" is the same heart with the
+    butterflies composed around it (static fallback of the scroll-driven emergence). Decorative. -#}
+{% macro heart_still(cls="", sizes="(min-width: 1024px) 760px, 92vw", variant="") -%}
+{%- for scheme in ("light", "dark") %}
+<img class="{{ cls }} s-only-{{ scheme }}"
+     src="{{ url_for('static', filename='img/heart/heart-' ~ scheme ~ variant ~ '-1400.webp') }}"
+     srcset="{{ url_for('static', filename='img/heart/heart-' ~ scheme ~ variant ~ '-700.webp') }} 700w, {{ url_for('static', filename='img/heart/heart-' ~ scheme ~ variant ~ '-1400.webp') }} 1400w"
+     sizes="{{ sizes }}" width="1400" height="1400" alt="" data-aura-decorative loading="lazy" decoding="async">
+{%- endfor %}
+{%- endmacro %}
+
+{#- Theme-aware product screenshot: one <img> per theme; the inactive one is
+    display:none and, being lazy, is never downloaded. -#}
+{% macro shot(name, alt, width, height, sizes, small=800, large=1600, eager=False) -%}
+{%- for scheme in ("light", "dark") %}
+<img class="s-shot-img s-only-{{ scheme }}"
+     src="{{ url_for('static', filename='img/product/' ~ name ~ '-' ~ scheme ~ '-' ~ large ~ '.webp') }}"
+     srcset="{{ url_for('static', filename='img/product/' ~ name ~ '-' ~ scheme ~ '-' ~ small ~ '.webp') }} {{ small }}w, {{ url_for('static', filename='img/product/' ~ name ~ '-' ~ scheme ~ '-' ~ large ~ '.webp') }} {{ large }}w"
+     sizes="{{ sizes }}" width="{{ width }}" height="{{ height }}" alt="{{ alt }}"
+     {% if eager %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
+{%- endfor %}
+{%- endmacro %}
+
+{% macro shot_caption(text, tag="figcaption") -%}
+<{{ tag }} class="s-caption"><span class="s-caption-dot" aria-hidden="true"></span>{{ text }}</{{ tag }}>
+{%- endmacro %}
+
+{#- Floating glass panel holding a real screenshot (cinematic mode only). -#}
+{% macro panel(name, alt, width, height, cls, small=800, large=1600, label="Screenshot · fictional data") -%}
+<figure class="x-panel {{ cls }}" data-x-panel="{{ name }}">
+  <div class="x-panel-glass">{{ shot(name, alt, width, height, "(min-width: 1024px) 40vw, 1px", small=small, large=large) }}</div>
+  <figcaption class="x-panel-label"><span class="s-caption-dot" aria-hidden="true"></span>{{ label }}</figcaption>
+</figure>
+{%- endmacro %}
+
+{% macro beat_rule(cls="") -%}
+<svg class="s-beat {{ cls }}" viewBox="0 0 1200 80" preserveAspectRatio="none" fill="none" aria-hidden="true" focusable="false"><path data-aura-draw d="M0 52H540L552 60L566 8L582 72L592 52H1200" pathLength="1" stroke-dasharray="1 1"/></svg>
+{%- endmacro %}
+
+{% macro site_assets() -%}
+<link rel="preload" href="{{ url_for('static', filename='vendor/manrope-5.3.0/manrope-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+<meta name="theme-color" content="#f4f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#080d0b" media="(prefers-color-scheme: dark)">
+{%- endmacro %}
+
+{% macro site_scripts(motion=True) -%}
+{% if motion %}
+<script src="{{ url_for('static', filename='vendor/gsap-3.15.1/gsap.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/gsap-3.15.1/ScrollTrigger.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/lenis-1.3.30/lenis.min.js') }}" defer></script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+{%- endmacro %}

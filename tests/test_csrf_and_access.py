@@ -77,7 +77,7 @@ def test_csrf_token_from_another_session_is_rejected(probe_app, monkeypatch):
 def test_non_public_get_is_denied_by_default(probe_app):
     resp = probe_app.test_client().get("/probe/protected")
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/login")
+    assert resp.headers["Location"] == "/login?next=/probe/protected"
 
 
 @pytest.mark.parametrize("env", ["testing", "development", "assessment"])
@@ -103,7 +103,7 @@ def test_every_endpoint_is_public_or_denied(make_app, env):
         if access_policy.is_public_endpoint(rule.endpoint, dev):
             assert resp.status_code in (200, 302), (rule.endpoint, resp.status_code)
         else:
-            assert resp.status_code == 302 and resp.headers["Location"].endswith("/login"), rule.endpoint
+            assert resp.status_code == 302 and resp.headers["Location"].startswith("/login?next="), rule.endpoint
         checked += 1
     assert checked >= 7
 

@@ -1,0 +1,65 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import icon, alert, empty_state %}
+{% from "clinical/_incomplete.html" import incomplete_warning %}
+{% from "clinical/_patient.html" import patient_header with context %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Vital trends", None)] %}
+{% block title %}Vital trends{% endblock %}{% block page_title %}Vital trends{% endblock %}
+{% block vendor_js %}<script src="{{ url_for('static', filename='vendor/chartjs-4.6.2/chart.umd.min.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>{% endblock %}
+{% block content %}
+{{ patient_header(patient, "vitals") }}
+{{ incomplete_warning(withheld, "measurement history") }}
+{% for message in rng.errors %}<div class="mb-3" data-aura-filter-error>{{ alert("warning", "Filter not applied", message) }}</div>{% endfor %}
+{% if truncated %}<div class="mb-3">{{ alert("info", "Showing the most recent " ~ max_points ~ " measurements", "Narrow the date range to see earlier values.") }}</div>{% endif %}
+
+<section class="card mb-3"><div class="card-body">
+  <form method="get" class="aura-filter-row" data-aura-vitals-filter>
+    <div class="aura-field"><label class="form-label" for="start">From</label><input class="form-control" type="date" id="start" name="start" value="{{ rng.start or '' }}"></div>
+    <div class="aura-field"><label class="form-label" for="end">To</label><input class="form-control" type="date" id="end" name="end" value="{{ rng.end or '' }}"></div>
+    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">Apply range</button>
+      <a class="btn btn-outline" href="{{ url_for('clinical.patient_vitals', patient_id=patient.public_id) }}">Reset</a>
+      <a class="btn btn-ghost" href="{{ url_for('clinical.entry_create', patient_id=patient.public_id, entry_type='vitals') }}">{{ icon("plus") }}Record vital signs</a></div>
+  </form>
+  <p class="small text-muted mt-3 mb-0">Recorded values only, in date order. Missing measurements are shown as gaps, never as zero. Points are evenly spaced per measurement date, not to scale in time. No interpretation is applied.</p>
+</div></section>
+
+<div class="row g-3">
+  {% for chart in charts %}
+  <div class="col-xl-6">
+    <section class="card h-100 aura-chart-card" data-aura-vital-chart="{{ chart.key }}" data-count="{{ chart.count }}">
+      <header class="card-header d-flex justify-content-between align-items-baseline">
+        <h2 class="card-title">{{ chart.title }} <span class="text-muted fw-normal">({{ chart.unit }})</span></h2>
+        <span class="aura-chart-meta">{{ chart.count }} value{{ "s" if chart.count != 1 else "" }}</span>
+      </header>
+      <div class="card-body">
+        {% if chart.count %}
+          <div class="aura-chart-box"><canvas data-aura-chart="chart-{{ chart.key }}" role="img" aria-label="{{ chart.title }} in {{ chart.unit }} over time; the same values are listed in the table below"></canvas></div>
+          <script type="application/json" id="chart-{{ chart.key }}">{{ chart.spec | tojson }}</script>
+        {% elif withheld %}
+          {{ empty_state("alert-triangle", "No verified " ~ chart.title | lower ~ " measurements", "Some records were withheld, so values may exist that cannot be shown.") }}
+        {% else %}
+          {{ empty_state("chart-line", "No " ~ chart.title | lower ~ " recorded", "Add vital signs to this patient to see a trend.") }}
+        {% endif %}
+      </div>
+    </section>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="card mt-3">
+  <header class="card-header"><h2 class="card-title">Measurements</h2></header>
+  {% if table %}
+  <div class="table-responsive"><table class="aura-table" data-aura-vitals-table>
+    <caption class="visually-hidden">Recorded vital signs, newest first</caption>
+    <thead><tr><th scope="col">Date</th><th scope="col">Systolic (mmHg)</th><th scope="col">Diastolic (mmHg)</th><th scope="col">Heart rate (bpm)</th><th scope="col">Temperature (°C)</th><th scope="col">Weight (kg)</th><th scope="col">Height (cm)</th><th scope="col">SpO₂ (%)</th></tr></thead>
+    <tbody>
+    {% for row in table %}
+      {% set v = row['values'] %}
+      <tr data-aura-vitals-row="{{ row.date }}"><th scope="row" class="num"><a href="{{ url_for('clinical.entry_detail', patient_id=patient.public_id, entry_id=row.public_id) }}">{{ row.date }}</a></th>
+        {% for name in ('systolic_bp', 'diastolic_bp', 'heart_rate', 'temperature_c', 'weight_kg', 'height_cm', 'oxygen_saturation') %}<td class="num">{{ v[name] }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="card-body">{{ empty_state("heartbeat", "No vital signs in this range", "Change the date range or record vital signs for this patient.") }}</div>{% endif %}
+</section>
+{% endblock %}

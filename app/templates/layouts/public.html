@@ -1,5 +1,8 @@
 {% extends "layouts/base.html" %}
-{% from "components/ui.html" import icon, brand, theme_switch %}
+{% from "components/ui.html" import icon, theme_switch, flash_messages, lockdown_banner %}
+{% from "components/site.html" import site_mark, site_assets, site_scripts %}
+{#- Public shell (marketing, authentication and error pages): AURA site header and closing
+    footer. Marketing pages add the motion libraries; the others load site.js only. -#}
 
 {% set nav_items = [
   ("public.home", "Home"),
@@ -7,45 +10,71 @@
   ("public.about", "About AURA"),
 ] %}
 
+{% block body_class %}aura-site{% endblock %}
+{% block vendor_css %}{{ site_assets() }}{% endblock %}
+{% block scripts %}{{ site_scripts(motion=False) }}{% endblock %}
+
 {% block body %}
-<header class="aura-public-header">
-  <nav class="navbar navbar-expand-md container-xl" aria-label="Main">
-    {{ brand(url_for("public.home")) }}
-    <button class="aura-navbar-toggler d-md-none ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#public-nav" aria-controls="public-nav" aria-expanded="false" aria-label="Toggle navigation">
-      {{ icon("menu-2") }}
+<header class="s-header" data-aura-site-header>
+  <nav class="s-nav s-wrap" aria-label="Main">
+    <a class="s-wordmark" href="{{ url_for('public.home') }}" aria-label="AURA home">{{ site_mark() }}<span translate="no">AURA</span></a>
+    <button class="s-menu-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#public-nav" aria-controls="public-nav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="s-menu-bars" aria-hidden="true"><span></span><span></span></span>
     </button>
-    <div class="collapse navbar-collapse" id="public-nav">
-      <ul class="navbar-nav aura-public-nav mx-md-4 gap-md-1 py-3 py-md-0">
+    <div class="collapse s-collapse" id="public-nav">
+      <ul class="s-links">
         {% for endpoint, label in nav_items %}
-        <li class="nav-item">
-          <a class="nav-link{% if request.endpoint == endpoint %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
-        </li>
+        <li><a class="s-link{% if request.endpoint == endpoint %} is-active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
         {% endfor %}
       </ul>
-      <div class="d-flex align-items-center gap-2 ms-md-auto pb-3 pb-md-0">
+      <div class="s-header-actions">
         {{ theme_switch() }}
-        <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Sign in</a>
-        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Register</a>
+        {% if current_doctor %}
+        <a class="s-btn s-btn-primary s-btn-sm" href="{{ url_for('clinical.dashboard') }}">Open workspace</a>
+        {% else %}
+        <a class="s-link" href="{{ url_for('auth.login') }}">Sign in</a>
+        <a class="s-btn s-btn-primary s-btn-sm" href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
       </div>
     </div>
   </nav>
 </header>
 
-<main id="main" class="aura-public-main" tabindex="-1">
+{% if integrity_lockdown %}{{ lockdown_banner() }}{% endif %}
+<main id="main" class="s-main" tabindex="-1">
+  {% if get_flashed_messages() %}<div class="s-wrap s-flash">{{ flash_messages() }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
 
-<footer class="aura-footer">
-  <div class="container-xl d-flex flex-column flex-md-row gap-3 justify-content-between">
-    <div>
-      <div class="fw-medium text-body">AURA — Intelligent Electronic Health Record</div>
-      <div>University Health Informatics project · Synthetic data only — never enter real patient information.</div>
+<footer class="x-footer">
+  <div class="x-footer-sky" aria-hidden="true"><span class="x-glow"></span></div>
+  <div class="s-wrap x-footer-inner">
+    <p class="x-footer-statement">Every heartbeat. <em class="s-serif">Every record.</em> Verified before it is shown.</p>
+    <div class="x-footer-cols">
+      <nav class="x-footer-col" aria-labelledby="footer-explore">
+        <h2 id="footer-explore" class="x-footer-title">Explore</h2>
+        <a href="{{ url_for('public.home') }}">Home</a>
+        <a href="{{ url_for('public.about_ehr') }}">About EHR</a>
+        <a href="{{ url_for('public.about') }}">About AURA</a>
+        {% if dev_preview_enabled %}<a href="{{ url_for('dev_preview.index') }}">Dev UI preview</a>{% endif %}
+      </nav>
+      <nav class="x-footer-col" aria-labelledby="footer-account">
+        <h2 id="footer-account" class="x-footer-title">Account</h2>
+        {% if current_doctor %}
+        <a href="{{ url_for('clinical.dashboard') }}">Open workspace</a>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}">Sign in</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
+      </nav>
+      <div class="x-footer-col x-footer-notice">
+        <h2 class="x-footer-title">Project</h2>
+        <p><strong>AURA — Intelligent Electronic Health Record.</strong> University Health Informatics project · Synthetic data only — never enter real patient information.</p>
+        <p>An academic prototype, not certified for clinical use. Product screenshots show fictional records on a separate test installation.</p>
+      </div>
     </div>
-    <nav aria-label="Footer" class="d-flex gap-3 flex-wrap">
-      <a href="{{ url_for('public.about_ehr') }}">About EHR</a>
-      <a href="{{ url_for('public.about') }}">About AURA</a>
-      {% if dev_preview_enabled %}<a href="{{ url_for('dev_preview.index') }}">Dev UI preview</a>{% endif %}
-    </nav>
+    <p class="x-footer-credit">Heart model: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International (modified). Typefaces: Manrope, Instrument Serif and Inter (SIL OFL 1.1).</p>
   </div>
+  <div class="x-wordmark" aria-hidden="true"><span translate="no">AURA</span></div>
 </footer>
 {% endblock %}

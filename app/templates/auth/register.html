@@ -7,7 +7,6 @@
   <div class="card aura-auth-card is-wide"><div class="card-body">
     <h1>Create your doctor account</h1>
     <p class="aura-auth-sub">You will confirm your email address before your first sign-in.</p>
-    {{ alert("info", "Interface preview", "Registration is implemented in Milestone 2. Submitting is disabled until then.") }}
     <form method="post" action="{{ url_for('auth.register') }}" class="mt-4" novalidate>
       {{ form.hidden_tag() }}
       <div class="row g-3">
@@ -36,7 +35,7 @@
 
       <div class="mt-4">{{ checkbox(form.synthetic_only) }}</div>
 
-      <button type="submit" class="btn btn-primary w-100 mt-4" disabled aria-disabled="true">Create account</button>
+      <button type="submit" class="btn btn-primary w-100 mt-4">Create account</button>
     </form>
     <p class="aura-auth-foot">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
   </div></div>

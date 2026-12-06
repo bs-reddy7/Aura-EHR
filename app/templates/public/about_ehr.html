@@ -1,64 +1,223 @@
 {% extends "layouts/public.html" %}
-{% from "components/ui.html" import icon %}
+{% from "components/site.html" import ecg_line, heart_still, site_assets, site_scripts %}
+{% import "public/_ehr_art.html" as art %}
 {% block title %}About electronic health records{% endblock %}
+{% block vendor_css %}{{ site_assets() }}{% endblock %}
+{% block scripts %}{{ site_scripts() }}{% endblock %}
 
 {% block content %}
-<section class="aura-section-tight">
-  <div class="container-xl">
-    <div class="row g-5">
-      <div class="col-lg-3 d-none d-lg-block">
-        <nav class="aura-toc" aria-label="On this page">
-          <div class="aura-eyebrow">On this page</div>
-          <a href="#what">What is an EHR?</a>
-          <a href="#contents">What a record contains</a>
-          <a href="#benefits">Benefits</a>
-          <a href="#risks">Risks and responsibilities</a>
-          <a href="#standards">Standards</a>
-          <a href="#aura">How AURA approaches it</a>
-        </nav>
+{#- Every section is normal-height and fully visible by default. site.js adds a one-time
+    rise / draw-in as content enters the viewport (never scroll-scrubbed opacity), subtle
+    parallax on decorative layers, and the hover links between text and illustrations. -#}
+
+{# ------------------------------------------------ Hero: what is an EHR #}
+<section class="p-hero e-hero" aria-labelledby="ehr-title">
+  <div class="p-atmos" aria-hidden="true"><span class="p-glow" data-parallax="-60"></span></div>
+  <div class="s-wrap p-hero-grid">
+    <div class="p-hero-copy">
+      <p class="s-kicker s-enter s-enter-1">Health informatics · an introduction</p>
+      <h1 id="ehr-title" class="s-display s-display-page">
+        <span class="s-mask"><span class="s-enter-line">About electronic</span></span>
+        <span class="s-mask"><span class="s-enter-line s-enter-line-2"><em class="s-serif">health records.</em></span></span>
+      </h1>
+      <p class="p-lede s-enter s-enter-3">An electronic health record (EHR) is a digital, <em class="s-serif">longitudinal</em> record of a patient’s health information, created and maintained by clinicians.</p>
+      <p class="p-sub s-enter s-enter-3">Unlike a paper chart, it can be searched, summarised and visualised, and — where systems are interoperable — shared securely between authorised care providers.</p>
+      <nav class="p-chips s-enter s-enter-3" aria-label="On this page">
+        <a href="#what"><span class="x-mono">01</span> What is an EHR</a>
+        <a href="#why"><span class="x-mono">02</span> Why it matters</a>
+        <a href="#connect"><span class="x-mono">03</span> Connecting care</a>
+        <a href="#trust"><span class="x-mono">04</span> Trust and protection</a>
+        <a href="#aura"><span class="x-mono">05</span> <span>How <span translate="no">AURA</span> approaches it</span></a>
+      </nav>
+    </div>
+    <figure class="p-hero-art e-hero-art s-enter s-enter-3">
+      {{ art.records("e-docs-hero") }}
+      <div class="e-switch" data-e-switch hidden>
+        <button type="button" data-e-state="paper" aria-pressed="false">Paper chart</button>
+        <button type="button" data-e-state="digital" aria-pressed="true">Electronic record</button>
       </div>
-      <article class="col-lg-9 aura-prose">
-        <div class="aura-eyebrow">Health informatics</div>
-        <h1>About electronic health records</h1>
-        <p class="lead text-muted mt-3">An overview of what an EHR is, why it matters and what makes it difficult to build safely.</p>
+      <figcaption class="p-caption"><span class="s-caption-dot" aria-hidden="true"></span>Illustration · six paper documents become one structured record</figcaption>
+    </figure>
+  </div>
+</section>
 
-        <h2 id="what">What is an EHR?</h2>
-        <p>An <strong>electronic health record (EHR)</strong> is a digital, longitudinal record of a patient's health information, created and maintained by clinicians. Unlike a paper chart, an EHR can be searched, summarised and visualised, and — where systems are interoperable — shared securely between authorised care providers.</p>
-        <p>The term is often used alongside <em>electronic medical record (EMR)</em>, which usually refers to the record held within a single practice, and <em>personal health record (PHR)</em>, which is managed by the patient.</p>
+{# ------------------------------------------------ 01 What is an EHR #}
+<section class="p-section" id="what" aria-labelledby="what-title">
+  <div class="s-wrap">
+    <header class="p-head" data-rise>
+      <p class="x-chapter-no"><span class="x-mono">01</span> What is an EHR</p>
+      <h2 id="what-title" class="x-h2">From paper charts <em class="s-serif">to structured records.</em></h2>
+      <p class="x-body">For most of the history of medicine, a patient’s information lived in paper charts: handwritten notes, medication charts, letters between clinicians and results filed in folders at each place of care. An EHR keeps the same story — in a form that can be read, found and checked.</p>
+    </header>
 
-        <h2 id="contents">What a record contains</h2>
+    <div class="e-compare" data-stagger>
+      <article class="e-compare-col e-compare-paper">
+        <p class="e-compare-tag x-mono">Paper chart</p>
         <ul>
-          <li>Demographics and contact details</li>
-          <li>Problems and diagnoses, medications and allergies</li>
-          <li>Vital signs, laboratory results and imaging</li>
-          <li>Encounters and clinical notes</li>
-          <li>An audit history of who accessed or changed the record</li>
+          <li>One physical copy, in one place at a time</li>
+          <li>Handwriting that can be hard to read</li>
+          <li>Separate charts at separate providers, rarely complete in one place</li>
+          <li>Searching or summarising means reading page by page</li>
+          <li>Folders can be misfiled, damaged or lost; access is hard to trace</li>
         </ul>
-
-        <h2 id="benefits">Benefits</h2>
+      </article>
+      <div class="e-compare-arrow" aria-hidden="true"><svg viewBox="0 0 48 16" fill="none" focusable="false"><path d="M2 8h42M37 2l7 6-7 6"/></svg></div>
+      <article class="e-compare-col e-compare-digital">
+        <p class="e-compare-tag x-mono">Electronic health record</p>
         <ul>
-          <li><strong>Continuity of care:</strong> a complete, chronological view of the patient.</li>
-          <li><strong>Safety:</strong> legible records and structured allergy and medication data reduce avoidable errors.</li>
-          <li><strong>Efficiency:</strong> less duplicated documentation and faster retrieval.</li>
-          <li><strong>Insight:</strong> trends over time — such as blood pressure or glucose — become visible.</li>
-        </ul>
-
-        <h2 id="risks">Risks and responsibilities</h2>
-        <p>Health data is among the most sensitive personal information. EHRs must protect <strong>confidentiality</strong> (only authorised clinicians see a patient), <strong>integrity</strong> (records cannot be silently altered, deleted or rolled back) and <strong>availability</strong> (the record is there when care is needed). Poor usability is also a safety risk: clinicians who fight their software make mistakes.</p>
-        <p>AI assistance adds new risks — inaccurate summaries, fabricated details and manipulation through text hidden in records — so generated content must be treated as untrusted and reviewed by a clinician.</p>
-
-        <h2 id="standards">Standards</h2>
-        <p>Real-world EHRs rely on standards such as <strong>HL7 FHIR</strong> for data exchange, <strong>ICD-10</strong> and <strong>SNOMED CT</strong> for clinical terminology, <strong>LOINC</strong> for observations and <strong>DICOM</strong> for imaging, and operate under privacy regulation such as HIPAA or the GDPR. AURA is an academic prototype and does not claim compliance with these standards or regulations.</p>
-
-        <h2 id="aura">How AURA approaches it</h2>
-        <ul class="aura-list mt-3">
-          <li>{{ icon("lock") }}<span>Strict doctor-specific patient isolation enforced on the server.</span></li>
-          <li>{{ icon("history") }}<span>Append-only record versions with signed deletion (tombstones), so history is never silently rewritten.</span></li>
-          <li>{{ icon("shield-check") }}<span>Integrity verification before any clinical information is displayed.</span></li>
-          <li>{{ icon("sparkles") }}<span>AI as an assistant, never an author: drafts require explicit physician approval.</span></li>
+          <li>Available to authorised clinicians wherever the system is reachable</li>
+          <li>Legible, typed entries</li>
+          <li>One longitudinal record, shareable where systems interoperate</li>
+          <li>Searchable, sortable and summarised in seconds</li>
+          <li>Every access and change can be recorded</li>
         </ul>
       </article>
     </div>
+
+    <dl class="e-terms" data-stagger>
+      <div class="p-card"><dt><span class="x-mono">EHR</span> Electronic health record</dt><dd>The clinician-maintained, longitudinal record of a patient’s health, designed to follow the patient across care.</dd></div>
+      <div class="p-card"><dt><span class="x-mono">EMR</span> Electronic medical record</dt><dd>Usually the record held within a single practice or organisation.</dd></div>
+      <div class="p-card"><dt><span class="x-mono">PHR</span> Personal health record</dt><dd>A health record managed by the patient rather than by clinicians.</dd></div>
+    </dl>
+  </div>
+</section>
+
+{# ------------------------------------------------ 02 Why it matters #}
+<section class="p-section" id="why" aria-labelledby="why-title">
+  <div class="s-wrap">
+    <header class="p-head" data-rise>
+      <p class="x-chapter-no"><span class="x-mono">02</span> Why it matters</p>
+      <h2 id="why-title" class="x-h2">Better information, <em class="s-serif">better care.</em></h2>
+      <p class="x-body">A well-kept record supports every step of care — from the first consultation to the next clinician who picks up the story.</p>
+    </header>
+    <ul class="e-why" data-stagger>
+      <li class="p-card e-why-card">
+        {{ art.glyph("grid", "p-icon") }}
+        <span class="e-why-n x-mono">01</span>
+        <h3 class="p-card-t">Organisation</h3>
+        <p>Problems, medications, allergies and results are captured as structured fields instead of loose pages.</p>
+        <p class="p-card-more">Legible records and structured allergy and medication data reduce avoidable errors.</p>
+      </li>
+      <li class="p-card e-why-card">
+        {{ art.glyph("history", "p-icon") }}
+        <span class="e-why-n x-mono">02</span>
+        <h3 class="p-card-t">Continuity</h3>
+        <p>One chronological record gives a complete view of the patient across visits and clinicians.</p>
+        <p class="p-card-more">Earlier findings stay in context for the next decision.</p>
+      </li>
+      <li class="p-card e-why-card">
+        {{ art.glyph("key", "p-icon") }}
+        <span class="e-why-n x-mono">03</span>
+        <h3 class="p-card-t">Access</h3>
+        <p>Authorised clinicians retrieve the record when care happens — not when a folder arrives.</p>
+        <p class="p-card-more">Where systems are interoperable, records can be shared securely between providers.</p>
+      </li>
+      <li class="p-card e-why-card">
+        {{ art.glyph("flow", "p-icon") }}
+        <span class="e-why-n x-mono">04</span>
+        <h3 class="p-card-t">Clinical workflows</h3>
+        <p>Notes, results, medications and images are reviewed and documented in one place.</p>
+        <p class="p-card-more">Less duplicated documentation, faster retrieval, and trends over time — such as blood pressure or glucose — become visible.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+{# ------------------------------------------------ 03 How digital records connect care #}
+<section class="p-section e-connect" id="connect" aria-labelledby="connect-title">
+  <div class="s-wrap">
+    <div class="e-connect-grid">
+      <div class="e-connect-copy">
+        <header class="p-head p-head-tight" data-rise>
+          <p class="x-chapter-no"><span class="x-mono">03</span> How digital records connect care</p>
+          <h2 id="connect-title" class="x-h2">Every part of the record, <em class="s-serif">connected.</em></h2>
+          <p class="x-body">A record brings together what clinicians need about one person, so each part can be read in the context of the others.</p>
+        </header>
+        <ul class="e-nodes" data-e-nodes data-stagger>
+          <li data-node="demographics"><span class="e-node-t">Demographics</span><span class="e-node-d">identity and contact details that tie every entry to the right person</span></li>
+          <li data-node="history"><span class="e-node-t">Clinical history</span><span class="e-node-d">problems, diagnoses, encounters and clinical notes over time</span></li>
+          <li data-node="medications"><span class="e-node-t">Medications</span><span class="e-node-d">current and past prescriptions</span></li>
+          <li data-node="allergies"><span class="e-node-t">Allergies</span><span class="e-node-d">substances to avoid and the reactions they cause</span></li>
+          <li data-node="vitals"><span class="e-node-t">Vital measurements</span><span class="e-node-d">vital signs and laboratory results, readable as trends</span></li>
+          <li data-node="images"><span class="e-node-t">Medical images</span><span class="e-node-d">imaging studies linked to the patient’s record</span></li>
+        </ul>
+      </div>
+      <figure class="e-connect-art" data-parallax="-30">{{ art.network() }}</figure>
+    </div>
+
+    <ol class="e-flow" data-draw data-stagger aria-label="How information moves through a record">
+      <li><span class="e-flow-n x-mono">01</span><span class="e-flow-t">Captured</span><span class="e-flow-d">Clinicians record observations, notes, results and images at the point of care.</span></li>
+      <li><span class="e-flow-n x-mono">02</span><span class="e-flow-t">Structured</span><span class="e-flow-d">Stored as typed fields with dates and units, not only free text.</span></li>
+      <li><span class="e-flow-n x-mono">03</span><span class="e-flow-t">Connected</span><span class="e-flow-d">Linked to the patient and to the rest of the record.</span></li>
+      <li><span class="e-flow-n x-mono">04</span><span class="e-flow-t">Reviewed</span><span class="e-flow-d">The next clinician sees the history in order before deciding.</span></li>
+    </ol>
+  </div>
+</section>
+
+{# ------------------------------------------------ 04 Trust and protection #}
+<section class="p-section e-trust-sec" id="trust" aria-labelledby="trust-title">
+  <div class="s-wrap">
+    <header class="p-head" data-rise>
+      <p class="x-chapter-no"><span class="x-mono">04</span> Trust and protection</p>
+      <h2 id="trust-title" class="x-h2">Information you can <em class="s-serif">rely on.</em></h2>
+      <p class="x-body">Health data is among the most sensitive personal information. EHRs must protect <strong>confidentiality</strong> (only authorised clinicians see a patient), <strong>integrity</strong> (records cannot be silently altered, deleted or rolled back) and <strong>availability</strong> (the record is there when care is needed).</p>
+    </header>
+    <div class="e-trust-grid">
+      <figure class="e-trust-art" data-parallax="-24">{{ art.trust() }}</figure>
+      <ul class="e-pillars" data-e-pillars data-stagger>
+        <li class="p-card" data-ring="privacy">{{ art.glyph("eye", "p-icon") }}<h3 class="p-card-t">Privacy</h3><p>Only the people caring for a patient should see their record — and nothing more than they need.</p></li>
+        <li class="p-card" data-ring="access">{{ art.glyph("lock", "p-icon") }}<h3 class="p-card-t">Access control</h3><p>Every request is checked on the server: who is asking, and is this their patient? Anything not explicitly allowed is denied.</p></li>
+        <li class="p-card" data-ring="integrity">{{ art.glyph("shield", "p-icon") }}<h3 class="p-card-t">Integrity</h3><p>Records are versioned rather than overwritten, and verified before they are shown, so silent changes can be detected.</p></li>
+        <li class="p-card" data-ring="audit">{{ art.glyph("list", "p-icon") }}<h3 class="p-card-t">Audit trail</h3><p>Who viewed or changed what, and when — kept in a history that is itself protected against tampering.</p></li>
+      </ul>
+    </div>
+    <div class="e-trust-notes" data-stagger>
+      <blockquote class="s-quote"><p>Poor usability is also a safety risk: clinicians who fight their software make mistakes.</p></blockquote>
+      <div class="e-notes-col">
+        <p class="x-body">AI assistance adds new risks — inaccurate summaries, fabricated details and manipulation through text hidden in records — so generated content must be treated as untrusted and reviewed by a clinician.</p>
+        <p class="x-fine">Real-world EHRs rely on standards such as <strong>HL7 FHIR</strong> for data exchange, <strong>ICD-10</strong> and <strong>SNOMED CT</strong> for clinical terminology, <strong>LOINC</strong> for observations and <strong>DICOM</strong> for imaging, and operate under privacy regulation such as HIPAA or the GDPR. <span translate="no">AURA</span> is an academic prototype and does not claim compliance with these standards or regulations.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------ 05 How AURA approaches this #}
+<section class="p-section e-aura" id="aura" aria-labelledby="aura-title">
+  <div class="s-wrap">
+    <header class="p-head" data-rise>
+      <p class="x-chapter-no"><span class="x-mono">05</span> <span>How <span translate="no">AURA</span> approaches this</span></p>
+      <h2 id="aura-title" class="x-h2">From principle <em class="s-serif">to practice.</em></h2>
+      <p class="x-body"><span translate="no">AURA</span> is a university prototype that applies these ideas to a working record. Each principle above has a concrete counterpart in it.</p>
+    </header>
+    <ol class="e-map" data-draw data-stagger>
+      <li><span class="e-map-p x-mono">Access control</span><span class="e-map-line" aria-hidden="true"></span><span class="e-map-a"><strong>Isolation</strong> — strict doctor-specific patient isolation, enforced on the server.</span></li>
+      <li><span class="e-map-p x-mono">History</span><span class="e-map-line" aria-hidden="true"></span><span class="e-map-a"><strong>Append-only versions</strong> with signed deletion (tombstones), so history is never silently rewritten.</span></li>
+      <li><span class="e-map-p x-mono">Integrity</span><span class="e-map-line" aria-hidden="true"></span><span class="e-map-a"><strong>Verification before display</strong> — every record version is signed and checked before any clinical information is shown.</span></li>
+      <li><span class="e-map-p x-mono">Audit trail</span><span class="e-map-line" aria-hidden="true"></span><span class="e-map-a"><strong>Authenticated audit history</strong>, reviewed in <span translate="no">AURA</span> Sentinel.</span></li>
+      {% if intelligence_available %}
+      <li><span class="e-map-p x-mono">Assistance</span><span class="e-map-line" aria-hidden="true"></span><span class="e-map-a"><strong>AI as an assistant, never an author:</strong> drafts require explicit physician approval.</span></li>
+      {% endif %}
+    </ol>
+  </div>
+</section>
+
+<section class="x-close e-close" id="explore" aria-labelledby="explore-title">
+  <div class="x-close-art" aria-hidden="true">
+    <div class="x-ecg x-ecg-close" data-aura-pulse>{{ ecg_line(cls="is-close") }}</div>
+    {{ heart_still("x-close-heart", sizes="(min-width: 1024px) 340px, 52vw") }}
+  </div>
+  <div class="s-wrap x-close-inner" data-rise>
+    <p class="x-chapter-no"><span class="x-mono">→</span> <span>Explore <span translate="no">AURA</span></span></p>
+    <h2 id="explore-title" class="x-display-close">Follow one record <em class="s-serif">through <span translate="no">AURA</span>.</em></h2>
+    <p class="x-body">See these ideas in a working prototype — from a single verified record to the team that built it.</p>
+    <div class="s-actions s-actions-center">
+      <a class="s-btn s-btn-primary" href="{{ url_for('public.home') }}"><span>Explore the <span translate="no">AURA</span> story</span><svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a class="s-btn s-btn-line" href="{{ url_for('public.about') }}"><span>About the <span translate="no">AURA</span> project</span></a>
+    </div>
+    <button type="button" class="s-motion-toggle e-motion" data-aura-motion-toggle aria-pressed="false" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="s-i-pause" d="M5.5 3.5v9M10.5 3.5v9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="s-i-play" d="M5 3.5v9l7.5-4.5z" fill="currentColor"/></svg>
+      <span data-aura-motion-label>Pause motion</span>
+    </button>
   </div>
 </section>
 {% endblock %}

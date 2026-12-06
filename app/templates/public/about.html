@@ -1,56 +1,279 @@
 {% extends "layouts/public.html" %}
-{% from "components/ui.html" import icon, pill %}
+{% from "components/site.html" import shot, shot_caption, site_assets, site_scripts %}
+{% import "public/_ehr_art.html" as art %}
+{% import "public/_lotus.html" as lotus %}
+{% if intelligence_available %}{% import "public/_intelligence.html" as intelligence %}{% endif %}
 {% block title %}About AURA{% endblock %}
+{% block vendor_css %}{{ site_assets() }}{% endblock %}
+{% block scripts %}{{ site_scripts() }}{% endblock %}
 
 {% block content %}
-<section class="aura-section-tight">
-  <div class="container-xl">
-    <div class="row">
-      <div class="col-lg-8 aura-prose">
-        <div class="aura-eyebrow">About us</div>
-        <h1>About AURA</h1>
-        <p class="lead text-muted mt-3">AURA — Intelligent Electronic Health Record — is a university Health Informatics project exploring how a secure, physician-first EHR can use AI responsibly.</p>
+{#- Normal-height sections, fully visible by default; site.js adds one-time reveals, subtle
+    parallax on decorative layers, the architecture highlights and the team gallery. -#}
 
-        <h2>Our goal</h2>
-        <p>Build a usable electronic health record from a physician's perspective, in which security is a design constraint rather than an afterthought. AURA will undergo authorised security testing by other university teams; its controls and limitations are documented openly.</p>
-
-        <h2>What we are building</h2>
+{# ------------------------------------------------ Hero / philosophy #}
+<section class="p-hero a-hero" aria-labelledby="about-title">
+  <div class="p-atmos" aria-hidden="true"><span class="p-glow" data-parallax="-80"></span><span class="p-glow p-glow-2"></span></div>
+  <div class="s-wrap p-hero-grid">
+    <div class="p-hero-copy">
+      <p class="s-kicker s-enter s-enter-1"><span>About <span translate="no">AURA</span> · our story</span></p>
+      <h1 id="about-title" class="s-display a-title">
+        <span class="s-mask"><span class="s-enter-line">Technology is the tool.</span></span>
+        <span class="s-mask"><span class="s-enter-line s-enter-line-2"><em class="s-serif">Humanity is the purpose.</em></span></span>
+      </h1>
+      <p class="p-lede s-enter s-enter-3">Behind every record is a person. <span translate="no">AURA</span> is an electronic health record built so that the people caring for them can rely on what they see.</p>
+      <div class="s-actions s-enter s-enter-3">
+        <a class="s-btn s-btn-primary" href="#architecture">See how it is built<svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="s-btn s-btn-line" href="#team">Meet the team</a>
+      </div>
+      <div class="a-hero-meta s-enter s-enter-3">
+        <p class="x-mono">University Health Informatics project · synthetic data only · abstract sculpture, decorative</p>
+        <button type="button" class="s-motion-toggle" data-aura-motion-toggle aria-pressed="false" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="s-i-pause" d="M5.5 3.5v9M10.5 3.5v9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="s-i-play" d="M5 3.5v9l7.5-4.5z" fill="currentColor"/></svg>
+          <span data-aura-motion-label>Pause motion</span>
+        </button>
       </div>
     </div>
-    <div class="row g-4 mt-1">
-      <div class="col-md-4"><div class="card h-100"><div class="card-body">
-        <div class="aura-feature-icon">{{ icon("stethoscope") }}</div>
-        <h3 class="h3">AURA Clinical</h3>
-        <p class="mb-0 text-muted">Patient management and complete electronic records with secure medical images.</p>
-      </div></div></div>
-      <div class="col-md-4"><div class="card h-100"><div class="card-body">
-        <div class="aura-feature-icon">{{ icon("sparkles") }}</div>
-        <h3 class="h3">AURA Intelligence</h3>
-        <p class="mb-0 text-muted">Provider-independent AI assistance with mandatory physician review.</p>
-      </div></div></div>
-      <div class="col-md-4"><div class="card h-100"><div class="card-body">
-        <div class="aura-feature-icon">{{ icon("shield-check") }}</div>
-        <h3 class="h3">AURA Sentinel</h3>
-        <p class="mb-0 text-muted">Audit logging, record integrity verification and tamper detection.</p>
-      </div></div></div>
+    <div class="p-hero-art a-hero-art" data-parallax="-40" data-aura-pulse aria-hidden="true">{{ lotus.sculpture() }}</div>
+  </div>
+</section>
+
+{# ------------------------------------------------ 01 What AURA is #}
+<section class="p-section a-what" id="what" aria-labelledby="what-title">
+  <div class="s-wrap">
+    <div class="a-what-grid">
+      <header class="p-head p-head-tight" data-rise>
+        <p class="x-chapter-no"><span class="x-mono">01</span> <span>What <span translate="no">AURA</span> is</span></p>
+        <h2 id="what-title" class="x-h2">A physician-first <em class="s-serif">health record.</em></h2>
+      </header>
+      <div class="a-what-copy" data-rise>
+        <p class="a-pull">Clinical information helps a patient only when the doctor can <em class="s-serif">trust</em> it.</p>
+        <p class="x-body"><span translate="no">AURA</span> — Intelligent Electronic Health Record — is a university Health Informatics project: a secure, locally hosted EHR designed from a physician’s perspective, with cryptographic record integrity{% if intelligence_available %}{{ intelligence.what_clause() }}{% endif %}. Security is a design constraint, not an afterthought.</p>
+        <p class="x-fine"><span translate="no">AURA</span> will undergo authorised security testing by other university teams. Its controls, and the limits of those controls, are documented openly.</p>
+      </div>
     </div>
+    <ul class="a-facts-row" data-stagger>
+      <li class="p-card">{{ art.glyph("person", "p-icon") }}<span class="a-fact-k">Physician-first</span><span class="a-fact-d">Each patient visible only to their treating doctor.</span></li>
+      <li class="p-card">{{ art.glyph("shield", "p-icon") }}<span class="a-fact-k">Verified before shown</span><span class="a-fact-d">Integrity checked before any record is disclosed.</span></li>
+      <li class="p-card">{{ art.glyph("home", "p-icon") }}<span class="a-fact-k">Local-first</span><span class="a-fact-d">Runs on one computer, with no external requests by default.</span></li>
+      <li class="p-card">{{ art.glyph("spark", "p-icon") }}<span class="a-fact-k">Synthetic data only</span><span class="a-fact-d">An academic prototype — never real patient information.</span></li>
+    </ul>
+  </div>
+</section>
 
-    <div class="row mt-5">
-      <div class="col-lg-8 aura-prose">
-        <h2>Technology</h2>
-        <p>Python Flask, SQLite with SQLAlchemy, Jinja2 templates, Tabler (Bootstrap 5), vanilla JavaScript and Chart.js, served locally by Waitress. Every front-end asset is hosted locally; AURA makes no external requests by default.</p>
+{# ------------------------------------------------ 02 How AURA is built #}
+<section class="p-section a-arch" id="architecture" aria-labelledby="arch-title">
+  <div class="s-wrap a-arch-grid" data-arch-scene>
+    <div class="a-arch-copy">
+      <header class="p-head p-head-tight" data-rise>
+        <p class="x-chapter-no"><span class="x-mono">02</span> <span>How <span translate="no">AURA</span> is built</span></p>
+        <h2 id="arch-title" class="x-h2">Built in layers, <em class="s-serif">around one record.</em></h2>
+        <p class="x-body">Select a layer to see where it sits.</p>
+      </header>
+      <ul class="a-layers" data-arch-layers data-stagger>
+        <li><button type="button" class="a-layer" data-arch-key="clinical" aria-pressed="false"><span class="a-layer-t">Clinical</span><span class="a-layer-d">Patients, structured entries, images, timeline and trends.</span></button></li>
+        <li><button type="button" class="a-layer" data-arch-key="sentinel" aria-pressed="false"><span class="a-layer-t">Sentinel</span><span class="a-layer-d">Audit history, verification and detection of unauthorised changes.</span></button></li>
+        {% if intelligence_available %}{{ intelligence.layer_button() }}{% endif %}
+        <li><button type="button" class="a-layer" data-arch-key="integrity" aria-pressed="false"><span class="a-layer-t">Record Integrity Layer</span><span class="a-layer-d">Signed versions, audit chain and checkpoints beneath every module.</span></button></li>
+        <li><button type="button" class="a-layer" data-arch-key="local" aria-pressed="false"><span class="a-layer-t">Local storage</span><span class="a-layer-d">Database, private images, keys and checkpoints on this computer.</span></button></li>
+      </ul>
+    </div>
+    <figure class="a-diagram" data-arch-diagram aria-hidden="true" data-rise>
+      <div class="a-host" data-arch="local">
+        <p class="a-host-label"><span class="x-mono">This computer</span> local installation · 127.0.0.1</p>
+        <div class="a-node a-node-user" data-arch="clinical local"><span class="a-node-t">Physician</span><span class="a-node-d">browser · signed-in session</span></div>
+        <span class="a-link"></span>
+        <div class="a-app">
+          <p class="a-tier-label">AURA application</p>
+          <div class="a-modules">
+            <div class="a-node" data-arch="clinical intelligence"><span class="a-node-t">Clinical</span><span class="a-node-d">patients · records · images · trends</span></div>
+            <div class="a-node" data-arch="sentinel"><span class="a-node-t">Sentinel</span><span class="a-node-d">audit · verification · detection</span></div>
+            {% if intelligence_available %}{{ intelligence.arch_node() }}{% endif %}
+          </div>
+        </div>
+        <span class="a-link"></span>
+        <div class="a-node a-tier" data-arch="integrity sentinel"><span class="a-node-t">Record Integrity Layer</span><span class="a-node-d">HMAC-SHA256 · append-only versions · signed tombstones · audit chain</span></div>
+        <span class="a-link"></span>
+        <div class="a-store">
+          <div class="a-node" data-arch="clinical integrity local"><span class="a-node-t">SQLite</span><span class="a-node-d">records · audit</span></div>
+          <div class="a-node" data-arch="clinical local"><span class="a-node-t">Images</span><span class="a-node-d">private directory</span></div>
+          <div class="a-node" data-arch="integrity local"><span class="a-node-t">Keys</span><span class="a-node-d">outside the database</span></div>
+          <div class="a-node" data-arch="integrity sentinel local"><span class="a-node-t">Checkpoints</span><span class="a-node-d">kept separately</span></div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
 
-        <h2>Project status</h2>
-        <p>{{ pill("Milestone 1", "accent", dot=True) }} Foundation and interface. Authentication, clinical records, integrity verification and AI features are being implemented in subsequent milestones and are not yet available.</p>
+{# ------------------------------------------------ 03 Modules #}
+<section class="p-section a-modules-sec" id="modules" aria-labelledby="modules-title">
+  <div class="s-wrap">
+    <header class="p-head" data-rise>
+      <p class="x-chapter-no"><span class="x-mono">03</span> The modules</p>
+      <h2 id="modules-title" class="x-h2">Care, oversight{% if intelligence_available %}, assistance{% endif %} — <em class="s-serif">one record.</em></h2>
+      <p class="x-body">Real screens from a test installation with fictional patients. Select a module to see it in the story.</p>
+    </header>
+    <ul class="a-features{% if intelligence_available %} has-three{% endif %}" data-stagger>
+      <li>
+        <a class="a-feature p-card" href="{{ url_for('public.home') }}#clinical">
+          <figure class="a-feature-shot">{{ shot("patient", "A fictional patient record in AURA with vital signs, medications and allergies", 1600, 1000, "(min-width: 1024px) 26vw, 88vw") }}{{ shot_caption("Screenshot · patient record · fictional data") }}</figure>
+          <span class="a-feature-k x-mono">Care</span>
+          <h3 class="a-feature-t"><span translate="no">AURA</span> Clinical</h3>
+          <p class="a-feature-d">Patient management and electronic records around a dashboard that counts only verified records. Each patient is visible only to their treating doctor.</p>
+          <ul class="a-feature-list">
+            <li>Six structured entry types</li>
+            <li>Secure medical images, verified on every view</li>
+            <li>Longitudinal timeline and vital-sign trends</li>
+            <li>Signed, append-only record versions</li>
+          </ul>
+          <span class="a-feature-go">See it in the story<svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </a>
+      </li>
+      <li>
+        <a class="a-feature p-card" href="{{ url_for('public.home') }}#sentinel">
+          <figure class="a-feature-shot">{{ shot("sentinel", "AURA Sentinel after verifying a doctor’s records, with counts per record type", 1600, 1000, "(min-width: 1024px) 26vw, 88vw") }}{{ shot_caption("Screenshot · AURA Sentinel · fictional records") }}</figure>
+          <span class="a-feature-k x-mono">Oversight</span>
+          <h3 class="a-feature-t"><span translate="no">AURA</span> Sentinel</h3>
+          <p class="a-feature-d">Security event visibility, audit history and record integrity verification for the signed-in doctor.</p>
+          <ul class="a-feature-list">
+            <li>Authenticated, per-row verified audit history</li>
+            <li>Integrity verification before disclosure</li>
+            <li>On-demand re-verification of all of a doctor’s records</li>
+            <li>Detection of unauthorised changes</li>
+          </ul>
+          <span class="a-feature-go">See it in the story<svg class="s-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </a>
+      </li>
+      {% if intelligence_available %}{{ intelligence.feature_panel() }}{% endif %}
+    </ul>
+  </div>
+</section>
 
-        <h2>Team</h2>
-        <p>Team member names and roles will be added by the project team.</p>
+{# ------------------------------------------------ 04 Record Integrity Layer #}
+<section class="p-section a-integrity" id="integrity" aria-labelledby="integrity-title">
+  <div class="s-wrap">
+    <header class="p-head" data-rise>
+      <p class="x-chapter-no"><span class="x-mono">04</span> The Record Integrity Layer</p>
+      <h2 id="integrity-title" class="x-h2">Every record, <em class="s-serif">verified before it is shown.</em></h2>
+    </header>
+    <ol class="a-chain" data-draw data-stagger>
+      <li>{{ art.glyph("list", "p-icon") }}<span class="a-chain-n x-mono">01 Write</span><span class="a-chain-d">A change is validated and written in one transaction with its audit event.</span></li>
+      <li>{{ art.glyph("key", "p-icon") }}<span class="a-chain-n x-mono">02 Sign</span><span class="a-chain-d">The record version is signed with HMAC-SHA256, using a key kept outside the database.</span></li>
+      <li>{{ art.glyph("route", "p-icon") }}<span class="a-chain-n x-mono">03 Chain</span><span class="a-chain-d">The audit event joins an authenticated chain, with a checkpoint kept separately.</span></li>
+      <li>{{ art.glyph("shield", "p-icon") }}<span class="a-chain-n x-mono">04 Verify</span><span class="a-chain-d">Before display the signature is recomputed; a mismatch is withheld and reported.</span></li>
+    </ol>
+    <ul class="a-props" data-stagger>
+      <li>Append-only versions</li>
+      <li>Signed tombstones for deletion</li>
+      <li>Four independent keys, outside the database</li>
+      <li>Quarantine when authenticity cannot be established</li>
+    </ul>
+    <p class="x-fine a-boundary" data-rise><strong>The honest boundary.</strong> A signature alone cannot detect replayed, deleted or rolled-back records; <span translate="no">AURA</span> reconciles against its audit chain and checkpoints for that. A host administrator who controls the keys, database and checkpoints together remains outside this boundary. No system is unhackable, and <span translate="no">AURA</span> does not claim to be.</p>
+  </div>
+</section>
 
-        <h2>Responsible use</h2>
-        <ul>
+{# ------------------------------------------------ 05 Local-first #}
+<section class="p-section a-local" id="local" aria-labelledby="local-title">
+  <div class="s-wrap a-local-grid">
+    <div>
+      <header class="p-head p-head-tight" data-rise>
+        <p class="x-chapter-no"><span class="x-mono">05</span> Local-first, privacy-conscious</p>
+        <h2 id="local-title" class="x-h2">On one computer, <em class="s-serif">by design.</em></h2>
+        <p class="x-body">Health data that never leaves the machine cannot leak on the way. <span translate="no">AURA</span> keeps everything local by default.</p>
+      </header>
+      <ul class="a-local-list" data-stagger>
+        <li>{{ art.glyph("home", "p-icon") }}<span><strong>Loopback only.</strong> Waitress serves <span translate="no">AURA</span> on 127.0.0.1; binding elsewhere must be explicitly enabled.</span></li>
+        <li>{{ art.glyph("chip", "p-icon") }}<span><strong>Local storage.</strong> Records in a local SQLite database, images in a private directory outside the web root, keys outside the database and repository.</span></li>
+        <li>{{ art.glyph("lock", "p-icon") }}<span><strong>No external requests by default.</strong> Every font, script and style is hosted locally under a strict Content Security Policy.</span></li>
+        <li>{{ art.glyph("spark", "p-icon") }}<span><strong>Synthetic data only.</strong>{% if intelligence_available %} External AI inference is off by default, and only curated fictional data may ever be sent.{% endif %}</span></li>
+      </ul>
+    </div>
+    <figure class="a-local-art" aria-hidden="true" data-rise>
+      <div class="a-net-zone">
+        <span class="a-zone-label x-mono">Internet</span>
+        <span class="a-blocked">CDN</span><span class="a-blocked">Analytics</span><span class="a-blocked">Cloud storage</span>
+      </div>
+      <div class="a-machine" data-parallax="-20">
+        <span class="a-zone-label x-mono">This computer · 127.0.0.1</span>
+        <div class="a-machine-grid">
+          <span class="a-chip">Browser</span><span class="a-chip a-chip-core"><span translate="no">AURA</span></span>
+          <span class="a-chip">SQLite</span><span class="a-chip">Images</span><span class="a-chip">Keys</span><span class="a-chip">Checkpoints</span>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+{# ------------------------------------------------ 06 Team #}
+<section class="p-section a-team" id="team" aria-labelledby="team-title">
+  <div class="s-wrap">
+    <div class="a-team-head" data-rise>
+      <div>
+        <p class="x-chapter-no"><span class="x-mono">06</span> The team</p>
+        <h2 id="team-title" class="x-h2">Seven minds. <em class="s-serif">One vision.</em></h2>
+      </div>
+      <p class="x-body"><span translate="no">AURA</span> is the work of seven people. Select a member to read about their contribution.</p>
+    </div>
+    <ul class="t-gallery" data-team>
+      {% for member in team %}
+      <li class="t-member{% if loop.first %} is-active{% endif %}{% if member.placeholder %} is-placeholder{% endif %}" data-team-member>
+        <span class="t-portrait" aria-hidden="true">
+          {%- if member.portrait %}
+          <img class="t-photo" src="{{ url_for('static', filename='team/' ~ member.portrait) }}" width="800" height="1000" alt="" loading="lazy" decoding="async" data-focus-x="{{ member.focus[0] }}" data-focus-y="{{ member.focus[1] }}">
+          {%- else %}
+          <svg class="t-art" viewBox="0 0 200 250" preserveAspectRatio="xMidYMin slice" fill="none" focusable="false">
+            <g class="t-art-rings">
+              <circle cx="100" cy="74" r="34"/><circle cx="100" cy="74" r="52"/><circle cx="100" cy="74" r="72"/><circle cx="100" cy="74" r="94"/>
+            </g>
+            <path class="t-art-figure" d="M100 54a20 20 0 1 1 0 40 20 20 0 0 1 0-40ZM62 150c3-28 18-44 38-44s35 16 38 44"/>
+          </svg>
+          <span class="t-monogram">{{ monogram(member.name) }}</span>
+          {%- endif %}
+        </span>
+        <span class="t-vlabel" aria-hidden="true"><span class="x-mono">{{ "%02d" % loop.index }}</span> {{ member.name }}</span>
+        <div class="t-content">
+          <button type="button" class="t-trigger" id="team-trigger-{{ loop.index }}" aria-expanded="true" aria-controls="team-more-{{ loop.index }}">
+            <span class="t-index x-mono" aria-hidden="true">{{ "%02d" % loop.index }}</span>
+            <span class="t-name">{{ member.name }}</span>
+            <span class="t-role">{{ member.role }}</span>
+            <svg class="t-plus" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+          <div class="t-info">
+            <p class="t-summary">{{ member.summary }}</p>
+            <div class="t-more" id="team-more-{{ loop.index }}" role="region" aria-labelledby="team-trigger-{{ loop.index }}">
+              <ul class="t-details">
+                {% for item in member.details %}<li>{{ item }}</li>{% endfor %}
+              </ul>
+            </div>
+            {% if member.placeholder %}<p class="t-pending x-mono">Profile pending</p>{% endif %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+{# ------------------------------------------------ 07 The project #}
+<section class="p-section a-facts" aria-labelledby="facts-title">
+  <div class="s-wrap">
+    <h2 id="facts-title" class="x-chapter-no" data-rise><span class="x-mono">07</span> The project</h2>
+    <div class="a-facts-grid" data-stagger>
+      <div class="a-fact">
+        <h3 class="a-fact-t">Project status</h3>
+        <p>Milestones 1 to 6 are implemented: secure authentication with server-side sessions, patient and clinical-entry management with signed, append-only versions, secure medical images, AURA Sentinel, a clinical timeline, vital-sign trends and a verified physician dashboard.{% if intelligence_available %} AURA Intelligence is a presentation feature; a separate security-assessment release will remove it.{% endif %}</p>
+        <p>The current status and the actual test results are kept in the project’s task log.</p>
+      </div>
+      <div class="a-fact">
+        <h3 class="a-fact-t">Technology</h3>
+        <p>Python Flask, SQLite with SQLAlchemy, Jinja2 templates, Tabler (Bootstrap 5), vanilla JavaScript and Chart.js, served locally by Waitress. This public site adds GSAP with ScrollTrigger and Lenis for motion, Three.js for the heart, and the Manrope, Instrument Serif and Inter typefaces.</p>
+      </div>
+      <div class="a-fact">
+        <h3 class="a-fact-t">Responsible use</h3>
+        <ul class="s-rules">
           <li>Synthetic patient data only — never real patient information.</li>
-          <li>AI output is assistance, not clinical advice, and always requires physician review.</li>
-          <li>AURA is an academic prototype and is not certified for clinical use.</li>
+          {% if intelligence_available %}<li>AI output is assistance, not clinical advice, and always requires physician review.</li>{% endif %}
+          <li><span translate="no">AURA</span> is an academic prototype and is not certified for clinical use.</li>
         </ul>
       </div>
     </div>

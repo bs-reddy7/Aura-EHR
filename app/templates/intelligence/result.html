@@ -1,0 +1,34 @@
+{% extends 'layouts/workspace.html' %}
+{% from "components/ui.html" import page_header, alert, pill %}
+{% from "clinical/_entry_macros.html" import multiline %}
+{% from "intelligence/_macros.html" import provider_banner, citation_note, source_links, context_status %}
+{% set heading = "Patient briefing" if result.task == 'briefing' else "Record question" %}
+{% set crumbs = [("Patients", url_for("clinical.patients")), (patient.full_name, url_for("clinical.patient_detail", patient_id=patient.public_id)), ("Intelligence", url_for("intelligence.workspace", patient_id=patient.public_id)), (heading, None)] %}
+{% block title %}{{ heading }}{% endblock %}{% block page_title %}{{ heading }}{% endblock %}
+{% block content %}
+{% call page_header(heading, patient.full_name, eyebrow="AURA Intelligence") %}
+  <a class="btn btn-outline" href="{{ url_for('intelligence.workspace', patient_id=patient.public_id) }}">Back to Intelligence</a>
+{% endcall %}
+<div class="d-grid gap-3" data-aura-ai-result="{{ result.task }}" data-aura-ai-status="{{ result.status }}">
+{{ provider_banner(result.provider) }}
+{{ context_status(result.ctx) }}
+{% if result.unsupported %}{{ alert("warning", "Unsupported statements", result.unsupported ~ " statement(s) cite no valid source from this request and are marked below.") }}{% endif %}
+<section class="card"><div class="card-body">
+  {% if result.task == 'qa' %}<p><strong>Question:</strong> {{ result.question }}</p>
+    {% if result.status == 'not_in_record' %}{{ alert("info", "Not in the record", "This information is not documented in the available record. That does not mean it is absent clinically.") }}
+    {% elif result.status == 'incomplete_record' %}{{ alert("warning", "Record incomplete", "The answer cannot be determined from the available (incomplete) record.") }}{% endif %}
+  {% elif result.status == 'insufficient_data' %}{{ alert("info", "Insufficient data", "The verified record contains too little information for a briefing.") }}{% endif %}
+  {% if result.task == 'briefing' %}
+    {% for section, label in (('conditions', 'Recorded medical conditions'), ('medications', 'Recorded medications'), ('allergies', 'Documented allergies'), ('vitals', 'Recent recorded vitals'), ('encounters', 'Relevant encounters'), ('gaps', 'Information gaps')) %}
+      {% set rows = result.items | selectattr('section', 'equalto', section) | list %}
+      <h3 class="h5 mt-3">{{ label }}</h3>
+      {% if rows %}<ul>{% for item in rows %}<li data-aura-ai-item="{{ section }}">{{ multiline(item.text) }} {{ source_links(patient, item) }}</li>{% endfor %}</ul>
+      {% else %}<p class="text-muted" data-aura-ai-empty="{{ section }}">{{ "No documentation gaps detected by the deterministic checks." if section == 'gaps' else "Nothing documented in the records used." }}</p>{% endif %}
+    {% endfor %}
+  {% else %}
+    <ul>{% for item in result.items %}<li data-aura-ai-item="answer">{{ multiline(item.text) }} {{ source_links(patient, item) }}</li>{% endfor %}</ul>
+  {% endif %}
+  {{ citation_note() }}
+</div></section>
+</div>
+{% endblock %}

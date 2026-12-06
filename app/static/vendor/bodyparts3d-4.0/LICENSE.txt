@@ -1,0 +1,32 @@
+aura-heart.glb — derived from BodyParts3D
+
+Attribution (required by the licence):
+"BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International"
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Database: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+          (README_e.html, licence section last updated 2025/02/25)
+
+Source file: partof_BP3D_4.0_obj_99.zip (PART-OF tree, 99 % polygon reduction),
+             downloaded 4 December 2026, SHA-256 1fba9424c85fafa28ccebf939fd4a6b36cce216f51ae5936f790b0419cccee11
+
+Changes made for AURA (frontend/heart/build_heart.py):
+- Selected the heart (FMA7088: walls, valves, papillary muscles, coronary arteries),
+  the four chambers (FMA7096, FMA7097, FMA7098, FMA7101) and the great vessels
+  (ascending aorta, aortic arch, pulmonary trunk and arteries, pulmonary veins,
+  superior and inferior venae cavae).
+- Clipped the great vessels to the region around the heart (the pulmonary
+  arteries and veins and the inferior vena cava are omitted in the shipped model).
+- Revision 3 (6 December 2026): re-surfaced the union of the chamber walls and
+  great vessels as one closed outer surface (voxelised at 0.7 mm, filled,
+  smoothed, marching cubes, Taubin smoothing); moved the coronary arteries onto
+  that surface and removed fragments and deeply buried segments; the valves and
+  papillary muscles are used only for positioning and are not shipped.
+- Simplified the meshes (fast-simplification) and quantised the vertex data
+  (KHR_mesh_quantization); two meshes (body, coronary vessels).
+- Re-oriented to a y-up coordinate system and normalised the size.
+
+No endorsement by the Database Center for Life Science is implied. AURA renders
+this model as a decorative, stylised glass illustration; it is not a medical or
+diagnostic depiction.
